@@ -134,9 +134,9 @@
     const libraries = {
       officeOrders:["HeycarOfficeOrders","./assets/office-orders.js?v=20261125-1"],
       vehicleChanges:["HeycarVehicleChanges","./assets/vehicle-changes.js?v=20261124-7"],
-      offboarding:["HeycarOffboarding","./assets/driver-offboarding.js?v=20261126-6"],
+      offboarding:["HeycarOffboarding","./assets/driver-offboarding.js?v=20261201-1"],
       staff:["HeycarStaffManagement","./assets/staff-management.js?v=20261126-1"],
-      notifications:["HeycarStaffNotifications","./assets/staff-notifications.js?v=20261126-1"],
+      notifications:["HeycarStaffNotifications","./assets/staff-notifications.js?v=20261201-1"],
       office:["HeycarOfficeTodos","./assets/office-todos.js?v=20261121-4"],
       payments:["HeycarPayments","./assets/admin-payments.js?v=20261123-4"],
       benefits:["HeycarBenefits","./assets/driver-benefits.js?v=20261125-5"],
@@ -6331,9 +6331,10 @@
     if (sidebarOuter) sidebarOuter.scrollTop = sidebarOuterScroll;
     const vehicleToolbar = document.querySelector(".vehicle-toolbar-compact");
     if (vehicleToolbar) vehicleToolbar.scrollLeft = vehicleToolbarScroll;
-    const noticeRoot=document.getElementById('staffNotificationRoot');if(noticeRoot)ensureOptionalLibrary('notifications').then(()=>{if(noticeRoot.isConnected)window.HeycarStaffNotifications.mountBell(noticeRoot,{api:apiRequest,identity:state.apiSession,navigate:view=>document.querySelector('[data-admin-view="'+view+'"]')?.click()});}).catch(()=>{if(noticeRoot.isConnected){noticeRoot.innerHTML='<button class="ghost-btn" type="button" aria-label="通知載入失敗，點選重試">通知重試</button>';noticeRoot.querySelector('button').onclick=render;}});
+    const noticeRoot=document.getElementById('staffNotificationRoot');if(noticeRoot)ensureOptionalLibrary('notifications').then(()=>{if(noticeRoot.isConnected)window.HeycarStaffNotifications.mountBell(noticeRoot,{api:apiRequest,identity:state.apiSession,navigate:(view,id)=>{if(view==='driverOffboarding'&&id)state.offboardingCaseId=id;document.querySelector('[data-admin-view="'+view+'"]')?.click();}});}).catch(()=>{if(noticeRoot.isConnected){noticeRoot.innerHTML='<button class="ghost-btn" type="button" aria-label="通知載入失敗，點選重試">通知重試</button>';noticeRoot.querySelector('button').onclick=render;}});
     if(state.adminView==='adminUsers')window.HeycarStaffManagement.mount(document.getElementById('staffDepartmentsRoot'),{data:state.data,api:apiRequest,catalog:adminPermissionCatalog(),enabled:adminPermissionEnabled,confirm:showConfirm,alert:showAlert,mountNotifications:root=>ensureOptionalLibrary('notifications').then(()=>window.HeycarStaffNotifications.mountManagement(root,{api:apiRequest,users:state.data.admin_users||[],confirm:showConfirm,enabled:adminPermissionEnabled,catalog:{departments:state.data.staff_departments||[]}})),onReload:async()=>{workspaceReady.delete('adminUsers');await ensureAdminWorkspaceData('adminUsers');render();}});
-    if(state.adminView==='driverOffboarding')window.HeycarOffboarding.mount(document.getElementById('driverOffboardingRoot'),{api:apiRequest,canApprove:adminCan('driverOffboardingApprove'),alert:showAlert});
+    if(state.adminView==='driverOffboarding')window.HeycarOffboarding.mount(document.getElementById('driverOffboardingRoot'),{api:apiRequest,canApprove:adminCan('driverOffboardingApprove'),alert:showAlert,initialCaseId:state.offboardingCaseId,onChanged:()=>window.HeycarStaffNotifications?.invalidate()});
+    if(state.adminView==='driverOffboarding')delete state.offboardingCaseId;
     if(state.adminView==='payments')window.HeycarPayments.mount(document.getElementById('paymentsRoot'),{api:apiRequest,identity:state.apiSession,escapeHtml,fmtDate,table,statusBadge,rowActions,attachmentLink,today,alert:showAlert,onRows:rows=>{state.data.payment_notices=rows;}});
     if(state.adminView==="dispatchCenter")void refreshDispatchDay();
     if(state.adminView==="boardManagement")window.HeycarBoardManagement.mount(document.getElementById("boardManagementRoot"),{token:state.apiSession,confirm:showConfirm});

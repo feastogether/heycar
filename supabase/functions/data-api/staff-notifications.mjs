@@ -25,7 +25,10 @@ export function createNotificationHandler({db,adminCan}){return async(body,sessi
  let keys=notificationCatalog.map(c=>c.key);
  if(!root){const active=await db.from('admin_users').select('active').eq('id',session.admin_user_id).maybeSingle();if(active.error)throw active.error;if(!active.data?.active)return fail('員工帳號未啟用',403);const config=await db.from('staff_notification_settings').select('enabled_keys').eq('staff_id',session.admin_user_id).maybeSingle();if(config.error)throw config.error;keys=config.data?.enabled_keys||[];}
  const catalog=[];for(const item of notificationCatalog)if(keys.includes(item.key)&&(!item.permission||await adminCan(session,item.permission)))catalog.push(item);
- if(!catalog.length)return {body:{groups:[],checked_at:new Date().toISOString()},status:200};
- const result=await db.rpc('staff_notifications_summary',{p_keys:catalog.map(c=>c.key)});if(result.error)throw result.error;
- return {body:{groups:catalog.map(c=>({...c,...(result.data?.groups||[]).find(g=>g.key===c.key),count:Number(result.data?.groups?.find(g=>g.key===c.key)?.count||0)})),checked_at:result.data?.checked_at},status:200};
+ const canOffboard=await adminCan(session,'driverOffboarding');
+ const [result,offboarding]=await Promise.all([catalog.length?db.rpc('staff_notifications_summary',{p_keys:catalog.map(c=>c.key)}):Promise.resolve({data:{groups:[],checked_at:new Date().toISOString()}}),canOffboard?db.rpc('offboarding_notifications',{p_staff:root?'super-admin':session.admin_user_id}):Promise.resolve({data:{eligible:false}})]);
+ if(result.error)throw result.error;if(offboarding.error)throw offboarding.error;
+ const groups=catalog.map(c=>({...c,...(result.data?.groups||[]).find(g=>g.key===c.key),count:Number(result.data?.groups?.find(g=>g.key===c.key)?.count||0)}));
+ if(offboarding.data?.eligible)groups.unshift({key:'offboarding',title:'下線管理待處理',view:'driverOffboarding',rule:'依部門顯示待簽認及車輛返還／結案案件；最高管理員查看全部',count:Number(offboarding.data.count||0),items:offboarding.data.items||[]});
+ return {body:{groups,checked_at:result.data?.checked_at||new Date().toISOString()},status:200};
 };}

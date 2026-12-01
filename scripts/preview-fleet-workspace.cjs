@@ -43,7 +43,7 @@ const getLoans=()=>loans ||= require("./preview-loans-db.cjs")(fixture);
 let benefits;
 const getBenefits=()=>benefits ||= require("./preview-benefits-db.cjs")({fixture,port,directory,filesPath:process.env.BENEFIT_PREVIEW_FILES||(process.env.REPORTING_PREVIEW_DB==='memory'?fixturePath+'.benefit-files':undefined)});
 let inspections;
-let offboarding;const getOffboarding=()=>offboarding ||= require('./preview-offboarding-db.cjs')(getInspections());
+let offboarding;const getOffboarding=()=>offboarding ||= require('./preview-offboarding-db.cjs')(getInspections(),{staff:staffUsers,departments:fixture.staff_departments||[]});
 const getInspections=()=>inspections ||= require('./preview-inspections-db.cjs')({vehicles:fixture.vehicles,drivers:reporting.drivers,directory,port,filesPath:process.env.INSPECTION_PREVIEW_FILES||(process.env.REPORTING_PREVIEW_DB==='memory'?fixturePath+'.inspection-files':undefined)});
 const eligibleDrivers=reporting.drivers.filter(row=>row.dealer_partner_id===a.id&&['跑趟中','待上線'].includes(row.driver_status));
 const previewDrivers={driver:eligibleDrivers[0]||reporting.drivers[0],driver2:eligibleDrivers[1]||eligibleDrivers[0]||reporting.drivers[1],otherdriver:reporting.drivers.find(row=>row.dealer_partner_id!==a.id)||reporting.drivers[2]};
@@ -359,7 +359,7 @@ function previewConfig(role) {
     + "document.body.insertAdjacentHTML('afterbegin'," + JSON.stringify(style + nav + '<aside class="local-fleet-preview"><span>報班獨立示範（非正式司機）</span><a href="/?review=driver">司機一</a><a href="/?review=driver2">司機二</a><a href="/?review=otherdriver">其他車商司機</a></aside>') + ");";
 }
 
-let notificationPreview;const getNotifications=()=>notificationPreview ||= require('./preview-notifications-db.cjs')(fixture);
+let notificationPreview;const getNotifications=()=>notificationPreview ||= require('./preview-notifications-db.cjs')(fixture,{offboardingRpc:async args=>({data:offboarding?(await getOffboarding().query('select offboarding_notifications($1)as data',[args.p_staff])).rows[0].data:{eligible:false,count:0,items:[]}})});
 let staffQueries;
 function getStaff(){return staffQueries||=require("./preview-staff-db.cjs")(fixture);}
 let officeQueries;
