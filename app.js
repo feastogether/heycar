@@ -134,12 +134,12 @@
     const libraries = {
       officeOrders:["HeycarOfficeOrders","./assets/office-orders.js?v=20261125-1"],
       vehicleChanges:["HeycarVehicleChanges","./assets/vehicle-changes.js?v=20261124-7"],
-      accidents:["HeycarAccidents","./assets/accidents.js?v=20261202-3"],
+      accidents:["HeycarAccidents","./assets/accidents.js?v=20261202-4"],
       offboarding:["HeycarOffboarding","./assets/driver-offboarding.js?v=20261201-1"],
       staff:["HeycarStaffManagement","./assets/staff-management.js?v=20261126-1"],
       notifications:["HeycarStaffNotifications","./assets/staff-notifications.js?v=20261201-1"],
       office:["HeycarOfficeTodos","./assets/office-todos.js?v=20261121-4"],
-      payments:["HeycarPayments","./assets/admin-payments.js?v=20261123-4"],
+      payments:["HeycarPayments","./assets/admin-payments.js?v=20261202-1"],
       benefits:["HeycarBenefits","./assets/driver-benefits.js?v=20261125-5"],
       inspections:["HeycarVehicleInspections","./assets/vehicle-inspections.js?v=20261125-7"],
       reporting:["HeycarDriverReporting","./assets/driver-reporting.js?v=20261126-8"],
@@ -572,6 +572,7 @@
       throw Object.assign(new Error(result.error === "SESSION_EXPIRED" ? "登入已逾時，請重新登入。" : (result.error || "資料服務暫時無法連線，請稍後再試。")),{status:response.status});
     }
     if((['insert','update','delete'].includes(action)&&['drivers','vehicles','insurance_partners','calendar_events'].includes(payload.table))||['save_vehicle_change','cancel_vehicle_change','complete_driver_onboarding','cancel_service_schedule','complete_vehicle_service_schedule'].includes(action))window.HeycarDriverReporting?.invalidate?.();
+    if((['insert','update','delete'].includes(action)&&['drivers','vehicles'].includes(payload.table))||['save_vehicle_change','cancel_vehicle_change','complete_driver_onboarding'].includes(action)||action==='offboarding_write'&&payload.operation==='close')window.HeycarPayments?.invalidate();
     return result;
   }
 
@@ -7894,6 +7895,7 @@
     `;
     document.body.appendChild(modal);
     const modalForm = modal.querySelector("#modalForm");
+    if(type==='paymentNotice')window.HeycarPayments.bindForm(modalForm);
     if(type==='calendarEvent'&&item?.id&&['maintenance','repair','tires'].includes(item.event_type)){
       if(item.completed_at||['cancelled','canceled'].includes(item.status)){
         modalForm.querySelectorAll('.modal-form-body input,.modal-form-body select,.modal-form-body textarea,button[type=submit]').forEach(el=>el.disabled=true);
