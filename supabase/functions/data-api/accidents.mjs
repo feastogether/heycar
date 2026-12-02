@@ -17,7 +17,9 @@ export function createAccidentHandler({db,adminCan,media}){return async(body,ses
   }
   if(body.action==='accident_write'){
    if(!['create','save','advance','cancel','reset_plan','shipment'].includes(body.operation)||!uuid(body.request_id)||!body.data||Array.isArray(body.data)||typeof body.data!=='object'||JSON.stringify(body.data).length>30000)return fail('操作格式錯誤');
-   if(body.operation==='create'&&(!uuid(body.data.vehicle_id)||!uuid(body.data.driver_id)))return fail('請從搜尋結果選擇車牌與駕駛');
+   if(body.operation==='create'&&!uuid(body.data.vehicle_id))return fail('請從搜尋結果選擇車牌');
+   if(body.data.driver_id!=null&&body.data.driver_id!==''&&!uuid(body.data.driver_id))return fail('駕駛識別碼錯誤');
+   if(body.data.driver_name!=null&&(typeof body.data.driver_name!=='string'||body.data.driver_name.length>100))return fail('駕駛姓名限100字');
    if(Object.hasOwn(body.data,'occurred_at')&&(typeof body.data.occurred_at!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(body.data.occurred_at)||!Number.isFinite(Date.parse(body.data.occurred_at))))return fail('事故時間格式錯誤');
    if(body.operation!=='create'&&(!uuid(body.id)||!Number.isInteger(body.revision)||body.revision<1))return fail('請重新開啟案件',409);
    if(['advance','cancel','reset_plan'].includes(body.operation)&&body.confirmed!==true)return fail('請確認本次操作');

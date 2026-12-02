@@ -1,5 +1,11 @@
 # HEYCAR 專案交接文件
 
+## 2026-12-02 事故駕駛可空白／手填（目前最新）
+
+已發布增量20261202020000、data-api及前端Worker `07ac5ec6-86d5-4209-9e35-1923f39f69b8`，app／accidents JS20261202-3；R2不變。事故driver_id可NULL，driver_name獨立保存手填文字；新建、編輯均可留空、手打或選未離職主檔司機。手填不依姓名猜ID、不建主檔或改配車，省略兩欄時保留舊值，明確清空才解除本事故內的關聯。已選舊ID保留歷史姓名，改選新ID由DB取得真名。
+
+清空後聚焦不重新自動帶回；車牌或日期建議只更新未被使用者明確輸入／清除的建議值。舊案件、audit、附件及request原列皆保留；新migration不回灌舊資料。合成DB與Edge/WebKit新增／手填／清空／改選／局部儲存、原流程回歸通過；正式原函式來源核對、隔離副本、全public列內容守衛、事故四表逐欄及函式／三資產雜湊核對通過。備份在忽略目錄`.fleet-preview/accident-driver-optional-20261202/`。
+
 ## 2026-12-02 事故管理（目前最新）
 
 正式增量20261202010000／data-api／前端Worker `720a0036-5c79-4ff1-8068-afd7e11e77ca`／R2 Worker `aac7391e-6122-4797-b24e-f59c7d25d444`已發布。app與accidents JS20261202-2，accidents CSS與media-upload JS20261202-1。車輛事業選單新增事故管理，獨立accidentManagement權限可在員工／部門管理設定；排序白名單及舊排序缺key相容已處理，沒有替員工全開或改正式排序。
