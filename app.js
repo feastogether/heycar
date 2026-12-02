@@ -134,6 +134,7 @@
     const libraries = {
       officeOrders:["HeycarOfficeOrders","./assets/office-orders.js?v=20261125-1"],
       vehicleChanges:["HeycarVehicleChanges","./assets/vehicle-changes.js?v=20261124-7"],
+      accidents:["HeycarAccidents","./assets/accidents.js?v=20261202-2"],
       offboarding:["HeycarOffboarding","./assets/driver-offboarding.js?v=20261201-1"],
       staff:["HeycarStaffManagement","./assets/staff-management.js?v=20261126-1"],
       notifications:["HeycarStaffNotifications","./assets/staff-notifications.js?v=20261201-1"],
@@ -568,7 +569,7 @@
         state.apiSession = "";
         clearSession();
       }
-      throw new Error(result.error === "SESSION_EXPIRED" ? "登入已逾時，請重新登入。" : (result.error || "資料服務暫時無法連線，請稍後再試。"));
+      throw Object.assign(new Error(result.error === "SESSION_EXPIRED" ? "登入已逾時，請重新登入。" : (result.error || "資料服務暫時無法連線，請稍後再試。")),{status:response.status});
     }
     if((['insert','update','delete'].includes(action)&&['drivers','vehicles','insurance_partners','calendar_events'].includes(payload.table))||['save_vehicle_change','cancel_vehicle_change','complete_driver_onboarding','cancel_service_schedule','complete_vehicle_service_schedule'].includes(action))window.HeycarDriverReporting?.invalidate?.();
     return result;
@@ -1616,6 +1617,7 @@
     if(view==='adminUsers'&&state.admin)names.push(['staff','HeycarStaffManagement']);
     if(view==='payments'&&state.admin)names.push(['payments','HeycarPayments']);
     if(['heyPoints','equipmentManagement','equipmentLoans','maintenance','maintenanceManagement','serviceRecords','calendar','storage'].includes(view))names.push(['inspections','HeycarVehicleInspections'],['benefits','HeycarBenefits']);
+    if(view==='accidentManagement')names.push(['accidents','HeycarAccidents']);
     if(view==='driverOffboarding')names.push(['offboarding','HeycarOffboarding']);
     if(view==='vehicleInspections')names.push(['inspections','HeycarVehicleInspections'],['archive','HeycarArchive']);
     if(['driverReporting','driverRoster'].includes(view))names.push(['reporting','HeycarDriverReporting']);
@@ -5668,6 +5670,7 @@
     driverOnboarding: "上線管理",driverOffboarding:"下線管理",
     dispatchCenter: "派趟中心",
     serviceRecords: "車輛履歷",
+    accidentManagement: "事故管理",
     insuranceCenter: "保險中心",
     insurancePartners: "廠商管理",
     storage: "儲存空間",
@@ -5696,7 +5699,7 @@
     ["車商管理", ["insurancePartners"]],
     ["禮賓司機", ["heyPoints", "equipmentManagement", "drivers", "driverOnboarding", "driverOffboarding", "hiringManagement", "driverHelperArticles", "feedbacks"]],
     ["行控中心", ["boardManagement", "dispatchCenter", "driverReporting", "driverRoster", "vehicleLoans", "announcements", "personalMessages", "payments", "marquee"]],
-    ["車輛事業", ["vehicleTypes", "vehicles", "vehicleInspections", "maintenanceManagement", "idleManagement", "fleetCases", "serviceRecords", "insuranceCenter", "emergencyEvents"]],
+    ["車輛事業", ["vehicleTypes", "vehicles", "vehicleInspections", "maintenanceManagement", "idleManagement", "fleetCases", "serviceRecords", "insuranceCenter", "accidentManagement", "emergencyEvents"]],
     ["系統管理", ["navigationManagement","adminUsers", "loginHistory", "mailManagement", "bom", "storage", "trafficMonitor", "satelliteMonitor"]]
   ];
 
@@ -5717,6 +5720,7 @@
       const group = groups.find(([, keys]) => keys.includes('driverOnboarding'));
       if (group) group[1].splice(group[1].indexOf('driverOnboarding') + 1, 0, 'driverOffboarding');
     }
+    if(!groups.some(([,keys])=>keys.includes('accidentManagement'))){const g=groups.find(([,keys])=>keys.includes('insuranceCenter'));if(g)g[1].splice(g[1].indexOf('insuranceCenter')+1,0,'accidentManagement');}
     const seen=new Set(groups.flatMap(g=>g[1]));const missing=nav.map(x=>x[0]).filter(k=>!seen.has(k));
     return [...groups,...(missing.length?[['其他功能',missing]]:[])].map(([department, keys]) => {
       const items = keys.map((key) => byKey[key]).filter(Boolean);
@@ -6242,6 +6246,7 @@
       ["idleManagement", "怠速管理", "⏱️", "idleManagement"],
       ["vehicleLoans", "車輛租借", "🔑", "vehicleLoans"],
       ["serviceRecords", "車輛履歷", "🚗", "serviceRecords"],
+      ["accidentManagement", "事故管理", "🚧", "accidentManagement"],
       ["insuranceCenter", "保險中心", "🛡️", "insuranceCenter"],
       ["insurancePartners", "廠商管理", "🏢", "insurancePartners"],
       ["mealOrdering","訂購便當","🍱",""],["navigationManagement","排序管理","↕","super"],
@@ -6274,6 +6279,7 @@
       loginHistory: adminLoginHistory,
       drivers: adminDrivers,
       driverOnboarding: adminDriverOnboarding,
+      accidentManagement:()=>'<div id="accidentManagementRoot"></div>',
       driverOffboarding:()=>'<div id="driverOffboardingRoot"></div>',
       hiringManagement: adminHiringManagement,
       vehicleTypes: adminVehicleTypes,
@@ -6333,6 +6339,7 @@
     if (vehicleToolbar) vehicleToolbar.scrollLeft = vehicleToolbarScroll;
     const noticeRoot=document.getElementById('staffNotificationRoot');if(noticeRoot)ensureOptionalLibrary('notifications').then(()=>{if(noticeRoot.isConnected)window.HeycarStaffNotifications.mountBell(noticeRoot,{api:apiRequest,identity:state.apiSession,navigate:(view,id)=>{if(view==='driverOffboarding'&&id)state.offboardingCaseId=id;document.querySelector('[data-admin-view="'+view+'"]')?.click();}});}).catch(()=>{if(noticeRoot.isConnected){noticeRoot.innerHTML='<button class="ghost-btn" type="button" aria-label="通知載入失敗，點選重試">通知重試</button>';noticeRoot.querySelector('button').onclick=render;}});
     if(state.adminView==='adminUsers')window.HeycarStaffManagement.mount(document.getElementById('staffDepartmentsRoot'),{data:state.data,api:apiRequest,catalog:adminPermissionCatalog(),enabled:adminPermissionEnabled,confirm:showConfirm,alert:showAlert,mountNotifications:root=>ensureOptionalLibrary('notifications').then(()=>window.HeycarStaffNotifications.mountManagement(root,{api:apiRequest,users:state.data.admin_users||[],confirm:showConfirm,enabled:adminPermissionEnabled,catalog:{departments:state.data.staff_departments||[]}})),onReload:async()=>{workspaceReady.delete('adminUsers');await ensureAdminWorkspaceData('adminUsers');render();}});
+    if(state.adminView==='accidentManagement')window.HeycarAccidents.mount(document.getElementById('accidentManagementRoot'),{api:apiRequest});
     if(state.adminView==='driverOffboarding')window.HeycarOffboarding.mount(document.getElementById('driverOffboardingRoot'),{api:apiRequest,canApprove:adminCan('driverOffboardingApprove'),alert:showAlert,initialCaseId:state.offboardingCaseId,onChanged:()=>window.HeycarStaffNotifications?.invalidate()});
     if(state.adminView==='driverOffboarding')delete state.offboardingCaseId;
     if(state.adminView==='payments')window.HeycarPayments.mount(document.getElementById('paymentsRoot'),{api:apiRequest,identity:state.apiSession,escapeHtml,fmtDate,table,statusBadge,rowActions,attachmentLink,today,alert:showAlert,onRows:rows=>{state.data.payment_notices=rows;}});

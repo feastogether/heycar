@@ -1,7 +1,7 @@
 (function(){
  'use strict';
  window.HeycarMediaUpload=async function(api,action,payload){
-  if(window.AFIDE_CONFIG?.DIRECT_MEDIA_UPLOAD!==true)return api(action,payload);
+  if(window.AFIDE_CONFIG?.DIRECT_MEDIA_UPLOAD!==true&&action!=='accident_upload')return api(action,payload);
   const {base64,...metadata}=payload;
   const ticket=await api(action+'_ticket',metadata);
   const url=new URL(ticket.url,location.origin);

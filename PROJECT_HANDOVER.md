@@ -1,5 +1,15 @@
 # HEYCAR 專案交接文件
 
+## 2026-12-02 事故管理（目前最新）
+
+正式增量20261202010000／data-api／前端Worker `720a0036-5c79-4ff1-8068-afd7e11e77ca`／R2 Worker `aac7391e-6122-4797-b24e-f59c7d25d444`已發布。app與accidents JS20261202-2，accidents CSS與media-upload JS20261202-1。車輛事業選單新增事故管理，獨立accidentManagement權限可在員工／部門管理設定；排序白名單及舊排序缺key相容已處理，沒有替員工全開或改正式排序。
+
+專用accidents.mjs與SQL read/directory/write/file RPC，新增四張事故表；按車牌發起、事故日歷程建議駕駛、保險公司／維修廠讀廠商管理，是否出險可待評估。通報／蒐集／評估後分出險報案／寄送／審核與不出險協商，再到維修／和解／費用核對結案；變更方案／取消／推進要說明與確認，舊紀錄不清空。費用僅案件核對，不自動收付款、扣薪或替代會計帳本；寄送為登記，不會真的寄信或替使用者向保險公司報案。
+
+事故資料、簽收與照片獨立，不寫回配車、driver_history、保單或工單。CAS、request_id／payload／actor防重、正式員工姓名audit、RLS、匿名RPC封鎖及generic寫入阻擋；已結束案件唯讀。私人R2新增accident-files用途與PDF，舊作業圖片格式限制維持，儲存空間可見且managed禁止通用刪除。照片1600px JPEG、照片/PDF單檔2 MB、票據與簽收，檔案不經Supabase；列表後端50筆，目錄30筆，附件按需，紀錄最近100筆摘要，完整audit在DB，無新輪詢。
+
+合成DB兩路線／權限／CAS競爭／結案／私有附件與資料保護，Edge/WebKit搜尋配車／表單／狀態／PDF直傳與寄送草稿保留、四尺寸通過；舊下線／通知／登入／routing／導航訂餐／Storage簽章回歸通過。當日依賴欄位備份＋歷史完整schema副本演練與正式全部原public表內容守衛通過；正式唯讀角色／目錄／空新增框、原下線正常、五資產雜湊一致，未提交正式測試案件／照片，短效session已清。詳見docs/2026-12-02-accident-management.md。
+
 ## 2026-12-01 下線管理八項部門簽認（目前最新）
 
 正式Worker `4c9e5ea0-e5b6-4d2d-8c17-cc8f96e1660b`、data-api及增量20261201010000已發布；app、offboarding JS／CSS、staff-notifications JS版本20261201-1。使用者確認「禮賓司機部」是既有禮賓事業部；基本明細及離職日簽認限該部門，行政部簽借貸／薪資／二代健保，車輛事業部簽停車／罰單／維修／洗車，最高管理員全部。二代健保移到薪資後第4關，結案改八關齊全；原車輛部核准／照片／結案另需driverOffboardingApprove。功能本身仍須driverOffboarding，不批次開權限。

@@ -43,6 +43,7 @@ const getLoans=()=>loans ||= require("./preview-loans-db.cjs")(fixture);
 let benefits;
 const getBenefits=()=>benefits ||= require("./preview-benefits-db.cjs")({fixture,port,directory,filesPath:process.env.BENEFIT_PREVIEW_FILES||(process.env.REPORTING_PREVIEW_DB==='memory'?fixturePath+'.benefit-files':undefined)});
 let inspections;
+let accidents;const getAccidents=()=>accidents ||= require('./preview-accidents-db.cjs')({fixture:{...fixture,drivers:reporting.drivers,staff_users:staffUsers,partners:directory},port,memory:true});
 let offboarding;const getOffboarding=()=>offboarding ||= require('./preview-offboarding-db.cjs')(getInspections(),{staff:staffUsers,departments:fixture.staff_departments||[]});
 const getInspections=()=>inspections ||= require('./preview-inspections-db.cjs')({vehicles:fixture.vehicles,drivers:reporting.drivers,directory,port,filesPath:process.env.INSPECTION_PREVIEW_FILES||(process.env.REPORTING_PREVIEW_DB==='memory'?fixturePath+'.inspection-files':undefined)});
 const eligibleDrivers=reporting.drivers.filter(row=>row.dealer_partner_id===a.id&&['跑趟中','待上線'].includes(row.driver_status));
@@ -375,6 +376,8 @@ async function request(req, res) {
   if (host !== "127.0.0.1:" + port && host !== "localhost:" + port) return send(res, {}, 403);
   const url = new URL(req.url, "http://" + host);
   if (req.headers.origin && req.headers.origin !== url.origin) return send(res, {}, 403);
+  if(req.method==='POST'&&url.pathname==='/api/operational-media'){let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>3000000)return send(res,{error:'FILE_TOO_LARGE'},413);}const r=await getAccidents().upload(JSON.parse(raw));return send(res,r.body,r.status);}
+  if(req.method==='GET'&&url.pathname.startsWith('/files/photos%2Faccident-files%2F')){const f=accidents?.file(url.href);if(!f)return send(res,{},404);res.writeHead(200,{'Content-Type':f.mime,'X-Content-Type-Options':'nosniff'});return res.end(f.bytes);}
   if (req.method === "GET" && url.pathname.startsWith("/__preview_file/")) {
     const token = temporaryLinks.get(url.pathname.split("/").pop());
     const file = token && token.expires > Date.now() && objects.get(token.path);
@@ -445,6 +448,7 @@ async function request(req, res) {
     }
     if(require('../supabase/functions/data-api/driver-benefits.mjs').benefitActions.includes(body.action)){const result=await getBenefits().handle(body,session);if(body.action==='operation_storage'&&result.status===200){const inspections=getInspections();await inspections.sync();const rows=(await inspections.db.query("select p.storage_path as path,'vehicle-inspections' as bucket,t.plate_no||'／'||b.batch_no||'／'||p.name as name,p.size,p.uploaded_at as created_at,'車輛檢查' as source from vehicle_inspection_photos p join vehicle_inspection_tasks t on t.id=p.task_id join vehicle_inspection_batches b on b.id=t.batch_id where p.purged_at is null")).rows;const signed=await inspections.api.storage.from().createSignedUrls(rows.map(row=>row.path),600);rows.forEach((row,index)=>row.url=signed.data[index]?.signedUrl||'');result.body.files.push(...rows);}return send(res,result.body,result.status);}
     if(body.action==='complete_service_schedule'){const result=await require('../supabase/functions/data-api/employee-workflow.mjs').createEmployeeWorkflowHandler({db:getBenefits().api,adminCan:async s=>s.is_super_admin})(body,session);if(result.status===200){Object.assign((fixture.notifications||[]).find(row=>row.id===body.id)||{},result.body.notification);if(result.body.event?.id)Object.assign(fixture.calendar.find(row=>row.id===result.body.event.id)||{},result.body.event);persistFixture();}return send(res,result.body,result.status);}
+    if(require('../supabase/functions/data-api/accidents.mjs').accidentActions.includes(body.action)){const r=await getAccidents().handle(body,session);return send(res,r.body,r.status);}
     if(require('../supabase/functions/data-api/driver-offboarding.mjs').offboardingActions.includes(body.action)){const result=await getOffboarding().handle(body,session);return send(res,result.body,result.status);}
     if(String(body.action).startsWith('inspection_')){const result=await getInspections().handle(body,session);return send(res,result.body,result.status);}
     if(['save_driver_onboarding','complete_driver_onboarding'].includes(body.action)) {

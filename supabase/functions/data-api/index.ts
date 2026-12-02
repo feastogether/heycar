@@ -1,3 +1,4 @@
+import {createAccidentHandler,accidentActions} from './accidents.mjs';
 import {createOffboardingHandler,offboardingActions} from './driver-offboarding.mjs';
 import {createNotificationHandler,notificationActions} from './staff-notifications.mjs';
 import {createOfficeHandler,officeActions} from './office-operations.mjs';
@@ -1772,6 +1773,8 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return json(await signStorageUrls({ user: data }));
     }
+    if(accidentActions.includes(body.action)){const result=await createAccidentHandler({db,adminCan,media:operationalMediaStore()})(body,session);return json(result.body,result.status);}
+    if(['accident_cases','accident_files','accident_audit','accident_requests'].includes(body.table))return json({error:'請使用事故管理操作'},403);
     if(offboardingActions.includes(body.action)){const result=await createOffboardingHandler({db,adminCan,media:operationalMediaStore()})(body,session);return json(result.body,result.status);}
     if(['driver_offboarding_cases','driver_offboarding_vehicles','driver_offboarding_audit'].includes(body.table))return json({error:'請使用下線管理操作'},403);
     if(notificationActions.includes(body.action)){const result=await createNotificationHandler({db,adminCan})(body,session);return json(result.body,result.status);}

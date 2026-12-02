@@ -110,7 +110,7 @@ async function listAll(bucket, origin, signingSecret) {
         size: item.size,
         created_at: item.uploaded,
         content_type: item.httpMetadata?.contentType || "application/octet-stream",
-        managed: item.key.startsWith('photos/vehicle-inspections/') || item.key.startsWith('photos/driver-operations/'),
+        managed: item.key.startsWith('photos/vehicle-inspections/') || item.key.startsWith('photos/driver-operations/') || item.key.startsWith('photos/accident-files/'),
         url: `${origin}/files/${encodeURIComponent(item.key)}?sig=${signature}`
       });
     }
@@ -212,7 +212,7 @@ export default {
       if (body.action === "delete") {
         const paths = Array.isArray(body.paths) ? body.paths.map(String).filter(Boolean).slice(0, 100) : [];
         if (!paths.length) return json({ error: "NO_FILES_SELECTED" }, 400);
-        if (paths.some(path => path.startsWith('_flight-board/') || path.startsWith('photos/vehicle-inspections/') || path.startsWith('photos/driver-operations/'))) return json({ error: 'MANAGED_FILE' }, 403);
+        if (paths.some(path => path.startsWith('_flight-board/') || path.startsWith('photos/vehicle-inspections/') || path.startsWith('photos/driver-operations/') || path.startsWith('photos/accident-files/'))) return json({ error: 'MANAGED_FILE' }, 403);
         await env.ATTACHMENTS.delete(paths);
         return json({ deleted: paths.length });
       }

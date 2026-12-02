@@ -5,8 +5,9 @@ async function bounded(request){const reader=request.body?.getReader();if(!reade
 async function store(env,bucket,path,base64){
  if(typeof base64!=='string'||base64.length>2796204)throw Error('INVALID_IMAGE');
  const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));const jpeg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255,png=[137,80,78,71,13,10,26,10].every((v,i)=>v===bytes[i]);
- if(!bytes.length||bytes.length>2097152||!jpeg&&!png||!path.endsWith(jpeg?'.jpg':'.png'))throw Error('INVALID_IMAGE');
- const sha=hex(await crypto.subtle.digest('SHA-256',bytes)),key=mediaKey(bucket,path),mime=jpeg?'image/jpeg':'image/png';
+ const pdf=bucket==='accident-files'&&new TextDecoder().decode(bytes.slice(0,5))==='%PDF-';
+ if(!bytes.length||bytes.length>2097152||!jpeg&&!png&&!pdf||!path.endsWith(pdf?'.pdf':jpeg?'.jpg':'.png'))throw Error('INVALID_IMAGE');
+ const sha=hex(await crypto.subtle.digest('SHA-256',bytes)),key=mediaKey(bucket,path),mime=pdf?'application/pdf':jpeg?'image/jpeg':'image/png';
  const saved=await env.ATTACHMENTS.put(key,bytes,{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:mime,cacheControl:'private, max-age=600'},customMetadata:{originalName:path.split('/').at(-1),sha,managed:'true'}});
  if(!saved){const existing=await env.ATTACHMENTS.head(key);if(existing?.customMetadata?.sha!==sha)throw Error('PHOTO_ID_ALREADY_USED');}
  return {sha,size:bytes.length,mime};
