@@ -1,3 +1,4 @@
+import {createLineNotifier} from './line-notifications.mjs';
 import {createServiceManagementHandler,serviceManagementActions} from './service-management.mjs';
 import {createAccidentHandler,accidentActions} from './accidents.mjs';
 import {createOffboardingHandler,offboardingActions} from './driver-offboarding.mjs';
@@ -1412,7 +1413,7 @@ async function assertVehicleLoanAvailable(record: Record<string, unknown>, editi
 }
 
 function lineMessageFor(table: string, record: Record<string, unknown>) {
-  const url = "https://heycar.airvan.workers.dev";
+  const url = "https://heycar.airvan.workers.dev/?v=20261203-line";
   if (table === "announcements") {
     return `【公告】${compactText(record.title, "新公告")}\n${compactText(record.content).slice(0, 240)}\n${url}`;
   }
@@ -1431,22 +1432,8 @@ function lineMessageFor(table: string, record: Record<string, unknown>) {
   return "";
 }
 
-async function pushLineText(lineUserId: string, text: string) {
-  if (!lineChannelAccessToken) return { ok: false, skipped: true, error: "LINE_CHANNEL_ACCESS_TOKEN_NOT_SET" };
-  const res = await fetch("https://api.line.me/v2/bot/message/push", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${lineChannelAccessToken}`
-    },
-    body: JSON.stringify({
-      to: lineUserId,
-      messages: [{ type: "text", text: text.slice(0, 4900) }]
-    })
-  });
-  if (!res.ok) return { ok: false, status: res.status, error: await res.text() };
-  return { ok: true };
-}
+function lineNotifications(){return createLineNotifier({db,token:lineChannelAccessToken,messageFor:lineMessageFor,targetsFor:targetDriversForLinePush});}
+async function pushLineText(lineUserId: string, text: string, retry?: string) {return lineNotifications().pushText(lineUserId,text,retry);}
 
 async function targetDriversForLinePush(table: string, record: Record<string, unknown>) {
   if (["personal_messages", "maintenance_notifications", "payment_notices"].includes(table)) {
@@ -1486,24 +1473,8 @@ async function pushLineForRecord(table: string, record: Record<string, unknown>)
       .maybeSingle();
     if (vehicle?.plate_no) record.plate_no = vehicle.plate_no;
   }
-  const text = lineMessageFor(table, record);
-  if (!text) return { ok: true, sent: 0, skipped: 0, results: [] };
-  const drivers = await targetDriversForLinePush(table, record);
-  const boundDrivers = drivers.filter((driver) => compactText(driver.line_user_id));
-  const results = [];
-  for (const driver of boundDrivers) {
-    results.push({
-      driver_id: driver.id,
-      driver_name: driver.name,
-      ...(await pushLineText(String(driver.line_user_id), text))
-    });
-  }
-  return {
-    ok: results.every((item) => item.ok),
-    sent: results.filter((item) => item.ok).length,
-    skipped: drivers.length - boundDrivers.length,
-    results
-  };
+  return await lineNotifications().record(table,record);
+
 }
 
 Deno.serve(async (req) => {
@@ -1668,7 +1639,7 @@ Deno.serve(async (req) => {
       const result=await createLoanActionHandler({db})(body,session);return json(result.body,result.status);
     }
     if (String(body.action).startsWith("inspection_")) {
-      const result = await createInspectionHandler({db,adminCan,media:operationalMediaStore()})(body,session);
+      const result = await lineNotifications().after(body,await createInspectionHandler({db,adminCan,media:operationalMediaStore()})(body,session));
       return json(result.body,result.status);
     }
     if (["save_driver_onboarding", "complete_driver_onboarding"].includes(body.action)) {
@@ -1678,7 +1649,7 @@ Deno.serve(async (req) => {
     if(officeActions.includes(body.action)){const result=await createOfficeHandler({db})(body,session);return json(result.body,result.status);}
     if(vehicleChangeActions.includes(body.action)){const response=await createVehicleChangeHandler({db,adminCan,sign:signStorageUrls})(body,session);return json(response.body,response.status);}
     if (["cancel_service_schedule", "save_service_schedule", "sync_service_schedule", "complete_service_schedule", "load_avatar_profiles", "save_own_avatar"].includes(body.action)) {
-      const result = await createEmployeeWorkflowHandler({db,adminCan})(body,session);
+      const result = await lineNotifications().after(body,await createEmployeeWorkflowHandler({db,adminCan})(body,session));
       return json(result.body,result.status);
     }
     if (body.action === "review_fleet_migration") {
@@ -1720,7 +1691,7 @@ Deno.serve(async (req) => {
       const actor = session.is_super_admin ? "super-admin" : compactText(session.admin_user_id);
       const {data,error} = await db.rpc("create_maintenance_broadcast",{p_id:body.batch_id,p_actor:actor,p_label:plan.fleet_label,p_spec:plan.spec,p_records:plan.records});
       if (error) throw error;
-      return json({ ...data, skipped:plan.skipped });
+      const response=await lineNotifications().after(body,{status:200,body:{...data,skipped:plan.skipped}});return json(response.body,response.status);
     }
     if (body.action === "set_staff_note") {
       if (session.session_type !== "admin") return json({ error: "ADMIN_PERMISSION_DENIED" }, 403);
@@ -1780,7 +1751,7 @@ Deno.serve(async (req) => {
     if(body.table==='maintenance_notifications'&&(['completed_by','cancelled_by','cancelled_at','cancelled_reason','completed_at','completed_odometer'].some(k=>Object.hasOwn(body.record||{},k))||body.record?.status==='completed'&&session.session_type==='admin'||['cancelled','canceled','returned'].includes(body.record?.status)&&session.session_type==='driver'))return json({error:'請使用完成或取消保養作業'},403);
     if(accidentActions.includes(body.action)){const result=await createAccidentHandler({db,adminCan,media:operationalMediaStore()})(body,session);return json(result.body,result.status);}
     if(['accident_cases','accident_files','accident_audit','accident_requests'].includes(body.table))return json({error:'請使用事故管理操作'},403);
-    if(offboardingActions.includes(body.action)){const result=await createOffboardingHandler({db,adminCan,media:operationalMediaStore()})(body,session);return json(result.body,result.status);}
+    if(offboardingActions.includes(body.action)){const result=await lineNotifications().after(body,await createOffboardingHandler({db,adminCan,media:operationalMediaStore()})(body,session));return json(result.body,result.status);}
     if(['driver_offboarding_cases','driver_offboarding_vehicles','driver_offboarding_audit'].includes(body.table))return json({error:'請使用下線管理操作'},403);
     if(notificationActions.includes(body.action)){const result=await createNotificationHandler({db,adminCan})(body,session);return json(result.body,result.status);}
     if(['staff_notification_settings','staff_notification_audit'].includes(body.table))return json({error:'請使用通知管理操作'},403);
@@ -1901,6 +1872,8 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return json({ data: data || [], count: data?.length || 0 });
     }
+    if(body.action==='line_health'){if(session.session_type!=='admin'||!session.is_super_admin)return json({error:'SUPER_ADMIN_REQUIRED'},403);return json(await lineNotifications().health());}
+    if(body.table==='line_notification_deliveries')return json({error:'請使用通知流程'},403);
     if (body.action === "push_line_message") {
       if (session.session_type !== "admin" || !(await adminCan(session, "personalMessages"))) {
         return json({ error: "ADMIN_PERMISSION_DENIED" }, 403);
@@ -1914,9 +1887,12 @@ Deno.serve(async (req) => {
           .single();
         if (error) throw error;
         if (!driver?.line_user_id) return json({ error: "DRIVER_LINE_NOT_BOUND" }, 400);
-        return json(await pushLineText(driver.line_user_id, compactText(body.message, "這是一則 LINE 推播測試訊息。")));
+        if(body.request_id!==undefined&&!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(body.request_id)))return json({error:'REQUEST_ID_INVALID'},400);
+        return json(await pushLineText(driver.line_user_id, compactText(body.message, "這是一則 LINE 推播測試訊息。"),body.request_id));
       }
-      if (!tables.includes(body.table)) return json({ error: "TABLE_NOT_ALLOWED" }, 400);
+      const linePermission=({announcements:'announcements',personal_messages:'personalMessages',maintenance_notifications:'maintenanceNotifications',payment_notices:'payments'} as Record<string,string>)[body.table];
+      if(!linePermission)return json({error:'TABLE_NOT_ALLOWED'},400);
+      if(!await adminCan(session,linePermission))return json({error:'ADMIN_PERMISSION_DENIED'},403);
       const { data: record, error } = await db.from(body.table).select("*").eq("id", body.id).single();
       if (error) throw error;
       return json(await pushLineForRecord(body.table, record || {}));

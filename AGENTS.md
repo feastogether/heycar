@@ -138,3 +138,5 @@
 
 - 2026-12-03 保養例外僅授權後台maintenanceNotifications可輸入里程、照片選填完成，必須走admin_complete_maintenance專用交易並記canonical actor；不得放鬆司機原五／六張照片trigger。司機取消必填原因、本人驗證、CAS與日曆同交易。完成／取消不可重開，完成不可改派，不自動造工單或改driver_history。BOM快速建料用serviceRecords權限、有效保養廠與同廠同料號防重，成功立即帶入行、工單另外存，不覆寫原BOM。service_management_operations私人CRUD封鎖、只由definer操作，保留request／actor／payload防重與audit。
 - 今日未回保是獨立車輛事業部全體啟用員工及root提醒，不依原小鈴鐺設定，也不能順便授予編輯權限；台北今日、排除完成／取消／群發與重複排程，最小資料50筆分頁、60秒記憶快取／寫入失效，不加輪詢。原列雜湊守衛遇新增nullable欄位須比較原欄位，不能直接略過資料保護。
+
+- LINE專用業務流程建立通知後須檢查line-notifications.mjs後置hook，不可只測generic insert。通知失敗不回滾案件，事件／司機防重與LINE固定retry key、lease及失敗狀態保留；不重播歷史、不新增輪詢或自動群發測試。檢查同車eligible司機、補拍claimed司機及批次只通知新加入車輛。薪資內容不外送，LINE200不等於已送達；實際測試需使用者指定收件人，原測試私檔不可重跑。health限最高管理員、不發訊息、不輸出token。OG與favicon沿用目前wordmark原品牌，不能換回舊logo或把案件／身分資訊放公開預覽。

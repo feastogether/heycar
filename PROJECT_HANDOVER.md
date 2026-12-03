@@ -1,6 +1,15 @@
 # HEYCAR 專案交接文件
 
 
+## 2026-12-03 LINE 通知與品牌預覽（目前最新）
+
+已發布增量20261203020000／data-api／前端Worker `738df932-2475-4a4a-b23c-859e86e975c8`，app版本20261203-2。舊generic新增有LINE，專用保養／群發／車檢漏接已補；新模組line-notifications.mjs與私人line_notification_deliveries記錄、事件司機去重／lease／固定LINE retry key、失敗不回滾業務。補上保養安排、群發、一般／抽檢／交付返還、批次新增與補拍、下線核准返還檢查；同車多人各通知，執行仍共用。無歷史重播或背景輪詢。
+
+最高管理員line_health檢查bot／訊息驗證／額度不發訊息；LINE200只表示受理，未綁定或封鎖仍可能未收到。當次使用者指定單一綁定帳號實際測試並已確認收到；其他司機需先透過原LIFF登入綁定，不能宣稱全員已收訊，禁止重跑測試私檔。UI清楚列未綁定與失敗，薪資只提醒。
+
+分享卡與favicon從目前左上wordmark原圖製作，原HTML有OG1200×630PNG，Apple180／PNG32／SVG圖示。LINE新網址帶公開版本參數避免沿用舊預覽，舊訊息快取不保證可清。登入版面／LOGO保持。正式92表備份、完整副本與原列雜湊守衛，實際收訊、六資產與兩引擎手機檢查通過，短效session已清。詳見docs/2026-12-03-line-notifications-and-brand-preview.md。
+
+
 ## 2026-12-03 BOM 快速建料與保養流程（目前最新）
 
 已發布新增增量20261203010000／data-api／前端Worker `69c6c381-c130-4fc1-a323-d5b0aa46fe9c`；app、service-management JS／CSS、driver-benefits JS為20261203-1，R2服務不變。車輛履歷料號／名稱 Enter 搜尋無結果可快速建立BOM並帶入細項，保養廠必須來自廠商管理，同廠同料號防重且不覆寫原品項。新BOM獨立儲存，工單另存。

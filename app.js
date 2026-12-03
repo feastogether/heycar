@@ -576,6 +576,7 @@
     if((['insert','update','delete'].includes(action)&&['drivers','vehicles','insurance_partners','calendar_events'].includes(payload.table))||['save_vehicle_change','cancel_vehicle_change','complete_driver_onboarding','cancel_service_schedule','complete_vehicle_service_schedule'].includes(action))window.HeycarDriverReporting?.invalidate?.();
     if((['insert','update','delete'].includes(action)&&['drivers','vehicles'].includes(payload.table))||['save_vehicle_change','cancel_vehicle_change','complete_driver_onboarding'].includes(action)||action==='offboarding_write'&&payload.operation==='close')window.HeycarPayments?.invalidate();
     if((['insert','update','delete'].includes(action)&&['maintenance_notifications','calendar_events'].includes(payload.table))||['save_service_schedule','sync_service_schedule','complete_service_schedule','cancel_service_schedule','admin_complete_maintenance','driver_cancel_maintenance'].includes(action))window.HeycarServiceManagement?.invalidate();
+    if(result.line_push&&['create_maintenance_broadcast','inspection_create','inspection_create_handover','inspection_edit_batch','inspection_review','offboarding_write'].includes(action))await showAlert(linePushSummary(result.line_push),'LINE 推播結果');
     return result;
   }
 
@@ -1013,13 +1014,9 @@
   }
 
   function linePushSummary(result) {
-    if (!result) return "";
-    if (result.skipped && result.error === "LINE_CHANNEL_ACCESS_TOKEN_NOT_SET") return "LINE 推播尚未設定 Channel Access Token，資料已儲存但沒有送出 LINE。";
-    if (result.error === "LINE_CHANNEL_ACCESS_TOKEN_NOT_SET") return "LINE 推播尚未設定 Channel Access Token，資料已儲存但沒有送出 LINE。";
-    if (Array.isArray(result.results) && result.results.some((item) => item.error === "LINE_CHANNEL_ACCESS_TOKEN_NOT_SET")) return "LINE 推播尚未設定 Channel Access Token，資料已儲存但沒有送出 LINE。";
-    if (result.sent || result.skipped) return `LINE 推播完成：已送出 ${result.sent || 0} 位，未綁定略過 ${result.skipped || 0} 位。`;
-    if (result.ok) return "LINE 推播已送出。";
-    return `LINE 推播未完成：${result.error || "請確認 LINE 設定與好友狀態"}`;
+    if(!result)return '';const failed=result.failed??(result.results||[]).filter(r=>!r.ok&&!r.skipped).length;
+    if(result.error)return '資料已儲存；LINE 通知未完成：'+result.error;
+    return `LINE 已受理 ${result.sent||0} 位，未綁定 ${result.skipped||0} 位，失敗 ${failed} 位`+(result.already_sent?`，先前已受理 ${result.already_sent} 位`:'')+(result.pending?`，處理中 ${result.pending} 位`:'')+'。';
   }
 
   async function remove(table, id) {
@@ -8048,7 +8045,7 @@
         } else if (tableName === "calendar_events" && ["maintenance","repair","tires"].includes(normalizedRecord.event_type)) {
           if (!normalizedRecord.driver_id) throw new Error("請選擇本次保養／調胎的通知司機。");
           const result = await apiRequest("save_service_schedule", {id:id || null,record:normalizedRecord,expected_updated_at:item?.updated_at ?? null});
-          saved=result.event;
+          saved=result.event;state.lastLinePushResult=result.line_push||null;
           const index=state.data.calendar_events.findIndex(row=>row.id===saved.id);
           if(index<0)state.data.calendar_events.push(saved);else state.data.calendar_events[index]=saved;
           const notices=state.data.maintenance_notifications ||= [], noticeIndex=notices.findIndex(row=>row.id===result.notification.id);
@@ -8076,6 +8073,7 @@
         render();
         if (keyCodeMessage) await showAlert(keyCodeMessage, "取鑰密碼");
         if (pushMessage) await showAlert(pushMessage, "LINE 推播結果");
+        if(tableName==='calendar_events'&&saved?.maintenance_notification_id&&state.lastLinePushResult)await showAlert(linePushSummary(state.lastLinePushResult),"LINE 推播結果");
         if (type === "driver" && saved) {
           const missing = driverMissingDocuments(saved);
           if (missing.length) await showAlert("資料已儲存。尚未上傳：" + missing.join("、") + "。請依實際適用項目補齊；缺文件不影響本次建檔。", "缺少文件提醒");
