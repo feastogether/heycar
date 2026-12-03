@@ -1,6 +1,13 @@
 # HEYCAR 專案交接文件
 
 
+## 2026-12-04 手機後台頁首（目前最新）
+
+已發布前端Worker `6c5295a5-2f35-4434-bc13-81032cd1faaf`，admin-ui／vehicle-inspections CSS20261204-1。修正通知數字與未回保框擠壓部門姓名，導致逐字直排、sticky頁首過高：後台760px以下隱藏長身分文字／天氣，保留原LOGO、全部操作與計數，鈴鐺數字角標、359px以下進一步縮寬。桌面保留身分ellipsis；司機及車商不套用。車檢操作同列、refresh圖示，小手機僅操作列橫滑。
+
+Edge／WebKit八尺寸與999數字、長姓名，實測按鈕不重疊及header高度；正式六尺寸與三資產雜湊核對、短效session清除。只改CSS及版本，API／DB／R2不部署、不送業務表單。詳見docs/2026-12-04-admin-mobile-header.md，回歸scripts/test-admin-mobile-header.cjs。
+
+
 ## 2026-12-03 LINE 通知與品牌預覽（目前最新）
 
 已發布增量20261203020000／data-api／前端Worker `738df932-2475-4a4a-b23c-859e86e975c8`，app版本20261203-2。舊generic新增有LINE，專用保養／群發／車檢漏接已補；新模組line-notifications.mjs與私人line_notification_deliveries記錄、事件司機去重／lease／固定LINE retry key、失敗不回滾業務。補上保養安排、群發、一般／抽檢／交付返還、批次新增與補拍、下線核准返還檢查；同車多人各通知，執行仍共用。無歷史重播或背景輪詢。
