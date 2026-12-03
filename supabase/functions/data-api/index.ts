@@ -1,3 +1,4 @@
+import {createServiceManagementHandler,serviceManagementActions} from './service-management.mjs';
 import {createAccidentHandler,accidentActions} from './accidents.mjs';
 import {createOffboardingHandler,offboardingActions} from './driver-offboarding.mjs';
 import {createNotificationHandler,notificationActions} from './staff-notifications.mjs';
@@ -1773,6 +1774,10 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return json(await signStorageUrls({ user: data }));
     }
+    if(serviceManagementActions.includes(body.action)){const r=await createServiceManagementHandler({db,adminCan,driverCan:driverBenefitsAccess})(body,session);return json(r.body,r.status);}
+    if(body.table==='maintenance_notifications'&&session.session_type==='admin'&&body.record?.status==='completed'){if(!await adminCan(session,'maintenanceNotifications'))return json({error:'ADMIN_PERMISSION_DENIED'},403);const previous=await db.from('maintenance_notifications').select('status').eq('id',body.id||'00000000-0000-0000-0000-000000000000').maybeSingle();if(previous.error)throw previous.error;if(body.action==='update'&&previous.data?.status==='completed')delete body.record.status;else return json({error:'請使用後台完成回報並輸入里程'},403);}
+    if(body.table==='service_management_operations')return json({error:'請使用保養管理操作'},403);
+    if(body.table==='maintenance_notifications'&&(['completed_by','cancelled_by','cancelled_at','cancelled_reason','completed_at','completed_odometer'].some(k=>Object.hasOwn(body.record||{},k))||body.record?.status==='completed'&&session.session_type==='admin'||['cancelled','canceled','returned'].includes(body.record?.status)&&session.session_type==='driver'))return json({error:'請使用完成或取消保養作業'},403);
     if(accidentActions.includes(body.action)){const result=await createAccidentHandler({db,adminCan,media:operationalMediaStore()})(body,session);return json(result.body,result.status);}
     if(['accident_cases','accident_files','accident_audit','accident_requests'].includes(body.table))return json({error:'請使用事故管理操作'},403);
     if(offboardingActions.includes(body.action)){const result=await createOffboardingHandler({db,adminCan,media:operationalMediaStore()})(body,session);return json(result.body,result.status);}

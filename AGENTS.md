@@ -135,3 +135,6 @@
 - 事故駕駛可空白、手填或選主檔：手填存driver_name且driver_id=NULL，不按姓名猜配對、不新建司機；省略保留、明確清空才清本案關聯，不能清正式配車。新選主檔仍排除離職並由DB取名，舊關聯未改保留歷史。手填／清空後不能被建議搜尋自動填回。
 - 費用以當日有效歷程查「目前車牌」，不猜歷史費用車牌或轉移driver_id。office_payment_page目錄必須保留plates／driver_status／dealer_partner_id，不可再被較少欄位的通用driver_selection_directory覆蓋；維持後端分頁及完整統計。選人依車牌多人明選，新搜尋先清舊ID，刷新與配車異動失效目錄。
 - 事故搜尋空白／已選定值不自動展開，移開／focusout／清空／Escape等收起並失效晚回覆。原生事件用addEventListener，結果mousedown防先blur吃掉click，Escape回輸入不能重開；背景單司機建議僅限同車同日未被手填／清空，不以收起選單清掉已選值。
+
+- 2026-12-03 保養例外僅授權後台maintenanceNotifications可輸入里程、照片選填完成，必須走admin_complete_maintenance專用交易並記canonical actor；不得放鬆司機原五／六張照片trigger。司機取消必填原因、本人驗證、CAS與日曆同交易。完成／取消不可重開，完成不可改派，不自動造工單或改driver_history。BOM快速建料用serviceRecords權限、有效保養廠與同廠同料號防重，成功立即帶入行、工單另外存，不覆寫原BOM。service_management_operations私人CRUD封鎖、只由definer操作，保留request／actor／payload防重與audit。
+- 今日未回保是獨立車輛事業部全體啟用員工及root提醒，不依原小鈴鐺設定，也不能順便授予編輯權限；台北今日、排除完成／取消／群發與重複排程，最小資料50筆分頁、60秒記憶快取／寫入失效，不加輪詢。原列雜湊守衛遇新增nullable欄位須比較原欄位，不能直接略過資料保護。

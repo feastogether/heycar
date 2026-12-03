@@ -135,12 +135,13 @@
       officeOrders:["HeycarOfficeOrders","./assets/office-orders.js?v=20261125-1"],
       vehicleChanges:["HeycarVehicleChanges","./assets/vehicle-changes.js?v=20261124-7"],
       accidents:["HeycarAccidents","./assets/accidents.js?v=20261202-4"],
+      serviceManagement:["HeycarServiceManagement","./assets/service-management.js?v=20261203-1"],
       offboarding:["HeycarOffboarding","./assets/driver-offboarding.js?v=20261201-1"],
       staff:["HeycarStaffManagement","./assets/staff-management.js?v=20261126-1"],
       notifications:["HeycarStaffNotifications","./assets/staff-notifications.js?v=20261201-1"],
       office:["HeycarOfficeTodos","./assets/office-todos.js?v=20261121-4"],
       payments:["HeycarPayments","./assets/admin-payments.js?v=20261202-1"],
-      benefits:["HeycarBenefits","./assets/driver-benefits.js?v=20261125-5"],
+      benefits:["HeycarBenefits","./assets/driver-benefits.js?v=20261203-1"],
       inspections:["HeycarVehicleInspections","./assets/vehicle-inspections.js?v=20261125-7"],
       reporting:["HeycarDriverReporting","./assets/driver-reporting.js?v=20261126-8"],
       archive:["HeycarArchive","./assets/archive-download.js?v=20261120-1"],
@@ -268,6 +269,7 @@
     done: "已完成",
     completed: "已完成",
     returned: "已退回",
+    cancelled:"取消",canceled:"取消",
     read: "已閱讀",
     paid: "已確認"
   };
@@ -485,7 +487,7 @@
         if (fleetWorkspaceTabs().some(([key]) => key === section)) fleetOperationsState("maintenanceManagement").section = section;
       }
       if (saved.insuranceStatusFilter !== undefined) state.insuranceStatusFilter = saved.insuranceStatusFilter;
-      if(['pending','completed'].includes(saved.driverMaintenanceTab))state.driverMaintenanceTab=saved.driverMaintenanceTab;
+      if(['pending','completed','cancelled'].includes(saved.driverMaintenanceTab))state.driverMaintenanceTab=saved.driverMaintenanceTab;
       if (saved.messageReadFilter) state.messageReadFilter = saved.messageReadFilter;
       if (saved.loanStatusFilter !== undefined) state.loanStatusFilter = saved.loanStatusFilter;
       if (saved.onboardingFilter) state.onboardingFilter = saved.onboardingFilter;
@@ -573,6 +575,7 @@
     }
     if((['insert','update','delete'].includes(action)&&['drivers','vehicles','insurance_partners','calendar_events'].includes(payload.table))||['save_vehicle_change','cancel_vehicle_change','complete_driver_onboarding','cancel_service_schedule','complete_vehicle_service_schedule'].includes(action))window.HeycarDriverReporting?.invalidate?.();
     if((['insert','update','delete'].includes(action)&&['drivers','vehicles'].includes(payload.table))||['save_vehicle_change','cancel_vehicle_change','complete_driver_onboarding'].includes(action)||action==='offboarding_write'&&payload.operation==='close')window.HeycarPayments?.invalidate();
+    if((['insert','update','delete'].includes(action)&&['maintenance_notifications','calendar_events'].includes(payload.table))||['save_service_schedule','sync_service_schedule','complete_service_schedule','cancel_service_schedule','admin_complete_maintenance','driver_cancel_maintenance'].includes(action))window.HeycarServiceManagement?.invalidate();
     return result;
   }
 
@@ -1618,6 +1621,7 @@
     if(view==='adminUsers'&&state.admin)names.push(['staff','HeycarStaffManagement']);
     if(view==='payments'&&state.admin)names.push(['payments','HeycarPayments']);
     if(['heyPoints','equipmentManagement','equipmentLoans','maintenance','maintenanceManagement','serviceRecords','calendar','storage'].includes(view))names.push(['inspections','HeycarVehicleInspections'],['benefits','HeycarBenefits']);
+    if(state.admin&&['serviceRecords','maintenanceManagement'].includes(view))names.push(['serviceManagement','HeycarServiceManagement']);
     if(view==='accidentManagement')names.push(['accidents','HeycarAccidents']);
     if(view==='driverOffboarding')names.push(['offboarding','HeycarOffboarding']);
     if(view==='vehicleInspections')names.push(['inspections','HeycarVehicleInspections'],['archive','HeycarArchive']);
@@ -1833,7 +1837,7 @@
               </div>
             </div>
             <div class="userbox">
-              <section id="staffNotificationRoot"></section><div class="airport-weather" id="airportWeather">${weatherMarkup()}</div>
+              <section id="staffNotificationRoot"></section><section id="serviceTodayRoot" class="service-today-root"></section><div class="airport-weather" id="airportWeather">${weatherMarkup()}</div>
               ${ownAvatarButton()}<button class="ghost-btn" data-action="logout">登出</button>
             </div>
           </header>
@@ -2636,10 +2640,10 @@
   function adminPositionLabel(){return state.adminProfile?.is_super_admin?'系統管理 · 最高管理員':[state.adminProfile?.department_name||'未設定部門',state.adminProfile?.job_title_name||'未設定職稱'].join(' · ');}
 
   function driverTaskList(table, title) {
-    const isMaint=table==="maintenance_notifications",all=mine(table).filter(item=>!isMaint||!["cancelled","canceled"].includes(item.status));
-    const items=all.filter(item=>!isMaint||(state.driverMaintenanceTab==='completed'?item.status==='completed':item.status!=='completed')).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
+    const isMaint=table==="maintenance_notifications",all=mine(table);
+    const items=all.filter(item=>!isMaint||(state.driverMaintenanceTab==='completed'?item.status==='completed':state.driverMaintenanceTab==='cancelled'?['cancelled','canceled','returned'].includes(item.status):!['completed','cancelled','canceled','returned'].includes(item.status))).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
     return `
-      ${pageHeader(title,isMaint?'<div class="driver-maintenance-tabs">'+[["pending","未完成"],["completed","已完成"]].map(([key,label])=>'<button type="button" class="ghost-btn" data-maintenance-tab="'+key+'" aria-pressed="'+(state.driverMaintenanceTab===key)+'">'+label+' '+all.filter(item=>key==='completed'?item.status==='completed':item.status!=='completed').length+'</button>').join('')+'</div>':'')}
+      ${pageHeader(title,isMaint?'<div class="driver-maintenance-tabs">'+[["pending","未完成"],["completed","已完成"],["cancelled","已取消"]].map(([key,label])=>'<button type="button" class="ghost-btn" data-maintenance-tab="'+key+'" aria-pressed="'+(state.driverMaintenanceTab===key)+'">'+label+' '+all.filter(item=>key==='completed'?item.status==='completed':key==='cancelled'?['cancelled','canceled','returned'].includes(item.status):!['completed','cancelled','canceled','returned'].includes(item.status)).length+'</button>').join('')+'</div>':'')}
       <div class="luxury-card-mesh">
         ${items.length ? items.map((item) => `
           <article class="modern-luxury-item ${isMaint?'driver-maintenance-card':''} ${item.status !== "pending" ? "is-muted" : ""}">
@@ -2648,14 +2652,15 @@
                 <div class="lux-item-title">${escapeHtml(item.title || item.subject || item.fee_type || (isMaint?maintenancePlate(item):vehicleName(item.vehicle_id)))}</div>
                 <div class="lux-item-meta">${taskMeta(table, item)}</div>
               </div>
-              ${statusBadge(item.status || "pending")}
+              ${isMaint&&["returned","cancelled","canceled"].includes(item.status)?'<span class="badge">取消</span>':statusBadge(item.status || "pending")}
             </div>
+            ${isMaint&&item.cancelled_reason?`<p class="maintenance-cancel-reason">取消原因：${escapeHtml(item.cancelled_reason)}</p>`:""}
             ${driverTaskBody(table, item, isMaint)}
             ${canShowTaskDetail(table, item) ? attachmentLink(item) : ""}
             ${item.status === "pending" && canShowTaskDetail(table, item) ? `
               <div class="lux-item-actions">
-                <button class="danger-btn" data-task-status="${table}:${item.id}:returned">退回</button>
-                <button class="primary-btn" data-task-status="${table}:${item.id}:${table === "payment_notices" ? "paid" : "completed"}">${table === "payment_notices" ? "確認" : isMaint ? "保養完成" : "已完成"}</button>
+                <button class="danger-btn" data-task-status="${table}:${item.id}:returned">${isMaint?"取消":"退回"}</button>
+                <button class="primary-btn" data-task-status="${table}:${item.id}:${table === "payment_notices" ? "paid" : "completed"}">${table === "payment_notices" ? "確認" : isMaint ? "已完成" : "已完成"}</button>
               </div>
             ` : ""}
           </article>
@@ -6338,6 +6343,7 @@
     if (sidebarOuter) sidebarOuter.scrollTop = sidebarOuterScroll;
     const vehicleToolbar = document.querySelector(".vehicle-toolbar-compact");
     if (vehicleToolbar) vehicleToolbar.scrollLeft = vehicleToolbarScroll;
+    const todayRoot=document.getElementById('serviceTodayRoot');if(todayRoot)ensureOptionalLibrary('serviceManagement').then(()=>{if(todayRoot.isConnected)window.HeycarServiceManagement.mountToday(todayRoot,{api:apiRequest,identity:state.apiSession});}).catch(()=>{if(todayRoot.isConnected)todayRoot.innerHTML='';});
     const noticeRoot=document.getElementById('staffNotificationRoot');if(noticeRoot)ensureOptionalLibrary('notifications').then(()=>{if(noticeRoot.isConnected)window.HeycarStaffNotifications.mountBell(noticeRoot,{api:apiRequest,identity:state.apiSession,navigate:(view,id)=>{if(view==='driverOffboarding'&&id)state.offboardingCaseId=id;document.querySelector('[data-admin-view="'+view+'"]')?.click();}});}).catch(()=>{if(noticeRoot.isConnected){noticeRoot.innerHTML='<button class="ghost-btn" type="button" aria-label="通知載入失敗，點選重試">通知重試</button>';noticeRoot.querySelector('button').onclick=render;}});
     if(state.adminView==='adminUsers')window.HeycarStaffManagement.mount(document.getElementById('staffDepartmentsRoot'),{data:state.data,api:apiRequest,catalog:adminPermissionCatalog(),enabled:adminPermissionEnabled,confirm:showConfirm,alert:showAlert,mountNotifications:root=>ensureOptionalLibrary('notifications').then(()=>window.HeycarStaffNotifications.mountManagement(root,{api:apiRequest,users:state.data.admin_users||[],confirm:showConfirm,enabled:adminPermissionEnabled,catalog:{departments:state.data.staff_departments||[]}})),onReload:async()=>{workspaceReady.delete('adminUsers');await ensureAdminWorkspaceData('adminUsers');render();}});
     if(state.adminView==='accidentManagement')window.HeycarAccidents.mount(document.getElementById('accidentManagementRoot'),{api:apiRequest});
@@ -7665,7 +7671,7 @@
         <form id="fleetNoticeSearch" class="fleet-ops-search">
           <input type="search" name="q" aria-label="搜尋保養通知" placeholder="車牌、駕駛、保養廠或內容" value="${escapeHtml(view.noticeQuery || "")}">
           <select name="status" aria-label="保養通知狀態">
-            ${[["", "全部狀態"], ["pending", "待處理"], ["completed", "已完成"], ["returned", "已退回"]]
+            ${[["", "全部狀態"], ["pending", "待處理"], ["completed", "已完成"], ["returned", "已退回（舊紀錄）"],["cancelled","取消"]]
               .map(([key, label]) => `<option value="${key}"${view.noticeStatus === key ? " selected" : ""}>${label}</option>`).join("")}
           </select><button type="submit" class="ghost-btn">搜尋</button>
         </form>
@@ -7896,6 +7902,7 @@
     document.body.appendChild(modal);
     const modalForm = modal.querySelector("#modalForm");
     if(type==='paymentNotice')window.HeycarPayments.bindForm(modalForm);
+    if(type==='maintenanceNotification')window.HeycarServiceManagement.bindAdminCompletion(modalForm,item,{api:apiRequest});
     if(type==='calendarEvent'&&item?.id&&['maintenance','repair','tires'].includes(item.event_type)){
       if(item.completed_at||['cancelled','canceled'].includes(item.status)){
         modalForm.querySelectorAll('.modal-form-body input,.modal-form-body select,.modal-form-body textarea,button[type=submit]').forEach(el=>el.disabled=true);
@@ -7926,6 +7933,7 @@
       e.preventDefault();
       const form = e.currentTarget;
       if (form.dataset.saving === "true") return;
+      if(form.dataset.bomCreating==='1'){form.querySelector('.service-bom-quick [role=status]').textContent='請先建立或取消快速建料';return;}
       if (["vehicleFolder", "vehicle"].includes(type) &&
           form.querySelector("[data-vehicle-document-upload]:disabled, [data-vehicle-registration-upload]:disabled")) {
         await showAlert("請等車輛文件上傳完成後再儲存。", "文件上傳中");
@@ -8021,7 +8029,9 @@
           updateOptions = { insurance_expected_updated_at: item?.updated_at ?? null, insurance_override: type === "insuranceStatusOverride" };
         }
         let saved;
-        if (type === "vehicleReturn") {
+        if(type==='maintenanceNotification'&&id&&normalizedRecord.status==='completed'&&item.status!=='completed'){
+          const raw=form.querySelector('[data-admin-odometer]')?.value,attach=form.querySelector('[data-admin-attach]')?.checked,photos=attach?form.serviceCompletionPhotos||[]:[];if(raw==null||raw==='')throw new Error('請輸入完成里程');if(attach&&!photos.length)throw new Error('請先上傳照片，或取消勾選上傳照片');form.serviceCompleteRequest ||=crypto.randomUUID();const result=await apiRequest('admin_complete_maintenance',{id,request_id:form.serviceCompleteRequest,expected_updated_at:item.updated_at??null,record:normalizedRecord,odometer:Number(raw),photos,confirmed:true});saved=result.notification;Object.assign(state.data.maintenance_notifications.find(n=>n.id===id)||{},saved);if(result.event?.id)Object.assign(state.data.calendar_events.find(e=>e.id===result.event.id)||{},result.event);window.HeycarServiceManagement.invalidate();window.HeycarDriverReporting?.invalidate();
+        }else if (type === "vehicleReturn") {
           const result = await apiRequest("vehicle_loan_action", {id, operation:"return", actual_return_at:normalizedRecord.actual_return_at, expected_updated_at:item.updated_at ?? null});
           saved=result.data;state.data.vehicle_loans=state.data.vehicle_loans.map(row=>row.id===id?saved:row);
         } else if (type === "driverOnboarding") {
@@ -9308,8 +9318,8 @@
   function servicePartRow(part = {}) {
     return `<div class="service-part-row" data-service-part-row>
       <select data-service-part-field="record_type" aria-label="零組件履歷類型"><option value="">類型</option>${["定期保養", "維修", "檢驗", "輪胎", "事故修復", "召回", "其他"].map((value) => `<option value="${value}" ${part.record_type === value ? "selected" : ""}>${value}</option>`).join("")}</select>
-      <input data-service-part-field="part_no" value="${escapeHtml(part.part_no || "")}" placeholder="料號或套餐號" title="輸入關鍵字後按 Enter 搜尋 BOM">
-      <input data-service-part-field="name" value="${escapeHtml(part.name || "")}" placeholder="零件名稱或套餐內容" title="輸入關鍵字後按 Enter 搜尋 BOM">
+      <input data-service-part-field="part_no" value="${escapeHtml(part.part_no || "")}" placeholder="料號或套餐號" title="按 Enter 搜尋 BOM，找不到可快速新增">
+      <input data-service-part-field="name" value="${escapeHtml(part.name || "")}" placeholder="零件名稱或套餐內容" title="按 Enter 搜尋 BOM，找不到可快速新增">
       <input data-service-part-field="quantity" type="number" min="0" step="1" value="${escapeHtml(part.quantity ?? "")}" placeholder="數量">
       <input data-service-part-field="unit_price" type="number" min="0" step="1" value="${escapeHtml(part.unit_price ?? "")}" placeholder="單價">
       <input data-service-part-field="amount" type="number" min="0" step="1" value="${escapeHtml(part.amount ?? "")}" placeholder="金額">
@@ -9391,6 +9401,7 @@
     set("name", part.name || "");
     if (!Number(row?.querySelector('[data-service-part-field="quantity"]')?.value || 0)) set("quantity", 1);
     set("unit_price", Number(part.unit_price || 0));
+    set("amount",Number(row?.querySelector('[data-service-part-field="quantity"]')?.value||1)*Number(part.unit_price||0));
     updateServicePartRow(row, row?.closest("form"));
     collectServiceParts(row?.closest("form"));
   }
@@ -9399,7 +9410,7 @@
     const supplier = String(form?.querySelector('[name="vendor"]')?.value || "").trim();
     const matches = searchBomParts(query, supplier);
     if (!matches.length) {
-      await showAlert("找不到符合的 BOM 零件，請換一個料號或名稱關鍵字。", "沒有找到零件");
+      window.HeycarServiceManagement.quickBom({row,form,api:apiRequest,supplierOptions:repairShopNameOptions(supplier),onPart:part=>{const index=state.data.bom_parts.findIndex(p=>p.id===part.id);if(index<0)state.data.bom_parts.push(part);else state.data.bom_parts[index]={...state.data.bom_parts[index],...part};applyBomPartToServiceRow(row,part);}});
       return;
     }
     const modal = document.createElement("div");
@@ -9420,10 +9431,11 @@
           <small>${escapeHtml(part.supplier || "未指定供應商")}</small>
           <b>$${Number(part.unit_price || 0).toLocaleString()}</b>
         </button>`).join("")}
-      </div>
+      </div><div class="modal-actions"><button class="ghost-btn" type="button" data-quick-bom-create>新增需要的品項</button></div>
     </div>`;
     document.body.appendChild(modal);
     modal.addEventListener("click", (event) => {
+      if(event.target.closest('[data-quick-bom-create]')){modal.remove();window.HeycarServiceManagement.quickBom({row,form,api:apiRequest,supplierOptions:repairShopNameOptions(supplier),onPart:part=>{const i=state.data.bom_parts.findIndex(p=>p.id===part.id);if(i<0)state.data.bom_parts.push(part);else state.data.bom_parts[i]=part;applyBomPartToServiceRow(row,part);}});return;}
       const matchButton = event.target.closest("[data-part-match]");
       if (matchButton) {
         applyBomPartToServiceRow(row, matches[Number(matchButton.dataset.partMatch)]);
@@ -9545,8 +9557,8 @@
   function maintenanceNotificationForm(n) {
     return driverOptions(n.driver_id) + vehicleOptions(n.vehicle_id) + input("service_date", "保養日期", formDate(n.service_date) || today(), "date", true) +
       input("service_time", "保養時間", n.service_time, "time") + repairShopOptions(n.vendor, "維修／保養廠商") +
-      select("status", "狀態", n.status || "pending", [["pending", "待處理"], ["completed", "已完成"], ["returned", "已退回"]]) +
-      text("content", "保養維修內容", n.content) + (!n.id ? linePushCheckbox() : "");
+      select("status", "狀態", n.status || "pending", [["pending", "待處理"], ["completed", "已完成"], ["returned", "已退回（舊紀錄）"],["cancelled","取消"]]) +
+      (n.cancelled_reason?`<div class="field full">取消原因：${escapeHtml(n.cancelled_reason)}</div>`:"")+text("content", "保養維修內容", n.content) + (!n.id ? linePushCheckbox() : "");
   }
 
   function personalMessageForm(m) {
@@ -11436,8 +11448,11 @@
     }
     if (target.dataset.taskStatus) {
       const [tableName, id, status] = target.dataset.taskStatus.split(":");
+      if(tableName==='maintenance_notifications'&&status==='returned'){
+        if(target.disabled)return;target.disabled=true;try{const reason=await showPrompt('請填寫取消這次保養安排的原因','','取消保養');if(reason==null)return;if(!reason.trim()){await showAlert('請填寫取消原因');return;}target.serviceCancelRequest ||=crypto.randomUUID();const item=state.data.maintenance_notifications.find(n=>n.id===id);const result=await apiRequest('driver_cancel_maintenance',{id,request_id:target.serviceCancelRequest,expected_updated_at:item?.updated_at??null,reason});Object.assign(item||{},result.notification);if(result.event?.id)Object.assign(state.data.calendar_events.find(e=>e.id===result.event.id)||{},result.event);state.driverMaintenanceTab='cancelled';render();}finally{target.disabled=false;}return;
+      }
       if (tableName === "maintenance_notifications" && status === "completed" && !state.data.maintenance_notifications.find(row => row.id === id)?.batch_id) {
-        window.HeycarBenefits.capture({api:apiRequest,purpose:"service",referenceId:id,title:"完成保養／維修回報",slots:window.HeycarBenefits.photoSlots,onSave:async(photos,odometer,work_order_missing)=>{const result=await apiRequest("complete_service_schedule",{id,odometer,photos,work_order_missing});Object.assign(state.data.maintenance_notifications.find(row=>row.id===id)||{},result.notification);if(result.event?.id)Object.assign(state.data.calendar_events.find(row=>row.id===result.event.id)||{},result.event);render();}});return;
+        window.HeycarBenefits.capture({api:apiRequest,purpose:"service",referenceId:id,title:"完成保養／維修回報",slots:window.HeycarBenefits.photoSlots,onSave:async(photos,odometer,work_order_missing)=>{const result=await apiRequest("complete_service_schedule",{id,odometer,photos,work_order_missing});Object.assign(state.data.maintenance_notifications.find(row=>row.id===id)||{},result.notification);window.HeycarServiceManagement?.invalidate();if(result.event?.id)Object.assign(state.data.calendar_events.find(row=>row.id===result.event.id)||{},result.event);render();}});return;
       }
       await update(tableName,id,{status});
       if (state.view === "messagesCenter" && tableName === "personal_messages" && status === "completed") state.messageReadFilter = "read";
