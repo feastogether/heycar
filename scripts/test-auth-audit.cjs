@@ -151,6 +151,8 @@ function fixture(adminCode = "unit-secure-admin", bindings = {}) {
     officeActions:require('../supabase/functions/data-api/office-operations.mjs').officeActions,
     createOfficeHandler:require('../supabase/functions/data-api/office-operations.mjs').createOfficeHandler,
     serviceManagementActions:require('../supabase/functions/data-api/service-management.mjs').serviceManagementActions,
+    officeFeatureActions:require('../supabase/functions/data-api/office-features.mjs').officeFeatureActions,
+    createOfficeFeatureHandler:require('../supabase/functions/data-api/office-features.mjs').createOfficeFeatureHandler,
     createLineNotifier:require('../supabase/functions/data-api/line-notifications.mjs').createLineNotifier,
     createServiceManagementHandler:require('../supabase/functions/data-api/service-management.mjs').createServiceManagementHandler,
     accidentActions:require('../supabase/functions/data-api/accidents.mjs').accidentActions,

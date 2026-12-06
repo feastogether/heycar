@@ -142,3 +142,6 @@
 - LINE專用業務流程建立通知後須檢查line-notifications.mjs後置hook，不可只測generic insert。通知失敗不回滾案件，事件／司機防重與LINE固定retry key、lease及失敗狀態保留；不重播歷史、不新增輪詢或自動群發測試。檢查同車eligible司機、補拍claimed司機及批次只通知新加入車輛。薪資內容不外送，LINE200不等於已送達；實際測試需使用者指定收件人，原測試私檔不可重跑。health限最高管理員、不發訊息、不輸出token。OG與favicon沿用目前wordmark原品牌，不能換回舊logo或把案件／身分資訊放公開預覽。
 
 - 2026-12-04後台手機頁首760px以下用精簡控制列，身分長字／天氣隱藏、通知數字角標，LOGO與全部操作仍可點。359px以下縮寬；桌面長身分ellipsis。不可只測整頁無溢出，還須以長姓名／999計數驗header高度及各按鈕不重疊。手機車檢動作同列、refresh圖示、只操作列可橫滑，不影響司機及車商布局。
+
+- 2026-12-06個人最愛只准現有有權限系統key，最多3個、帳號隔離與revision/request，1024px以下不顯示。未回報頂列數字限今日，明細今日加前7天、去重、完成取消排除，不能順便開他部門或加輪詢。quick借還不寫車輛配車／driver_history；本人操作、root代辦、DB時間、車輛鎖與原預約互斥。舊一般借還審核不自動全放寬。
+- 費用新單需收據→待審核→人工通過，代扣先本人同意才能完成，無回報僅通知後台明確確認；不是自動扣薪／銀行。舊payment_state=legacy與原status不回填，新薪資維持原流程。receipt綁driver/payment/photo、私人R2直傳與簽收、owner再驗、有回報不可改派；新流程專用RPC／guard／CAS／request/audit，不允許generic標paid。正式驗證只讀與未送出表單，不發真實LINE或建假費用借車。

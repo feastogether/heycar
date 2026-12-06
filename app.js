@@ -135,12 +135,13 @@
       officeOrders:["HeycarOfficeOrders","./assets/office-orders.js?v=20261125-1"],
       vehicleChanges:["HeycarVehicleChanges","./assets/vehicle-changes.js?v=20261124-7"],
       accidents:["HeycarAccidents","./assets/accidents.js?v=20261202-4"],
-      serviceManagement:["HeycarServiceManagement","./assets/service-management.js?v=20261203-1"],
+      officeFeatures:["HeycarOfficeFeatures","./assets/office-features.js?v=20261206-1"],
+      serviceManagement:["HeycarServiceManagement","./assets/service-management.js?v=20261206-1"],
       offboarding:["HeycarOffboarding","./assets/driver-offboarding.js?v=20261201-1"],
       staff:["HeycarStaffManagement","./assets/staff-management.js?v=20261126-1"],
       notifications:["HeycarStaffNotifications","./assets/staff-notifications.js?v=20261201-1"],
       office:["HeycarOfficeTodos","./assets/office-todos.js?v=20261121-4"],
-      payments:["HeycarPayments","./assets/admin-payments.js?v=20261202-1"],
+      payments:["HeycarPayments","./assets/admin-payments.js?v=20261206-1"],
       benefits:["HeycarBenefits","./assets/driver-benefits.js?v=20261203-1"],
       inspections:["HeycarVehicleInspections","./assets/vehicle-inspections.js?v=20261125-7"],
       reporting:["HeycarDriverReporting","./assets/driver-reporting.js?v=20261126-8"],
@@ -1617,6 +1618,8 @@
     const names=[];
     if(view==='adminUsers'&&state.admin)names.push(['staff','HeycarStaffManagement']);
     if(view==='payments'&&state.admin)names.push(['payments','HeycarPayments']);
+    if(state.admin&&['home','vehicleLoans','payments'].includes(view)||!state.admin&&!state.partner&&view==='payments')names.push(['officeFeatures','HeycarOfficeFeatures']);
+    if(view==='payments'&&!state.admin)names.push(['inspections','HeycarVehicleInspections']);
     if(['heyPoints','equipmentManagement','equipmentLoans','maintenance','maintenanceManagement','serviceRecords','calendar','storage'].includes(view))names.push(['inspections','HeycarVehicleInspections'],['benefits','HeycarBenefits']);
     if(state.admin&&['serviceRecords','maintenanceManagement'].includes(view))names.push(['serviceManagement','HeycarServiceManagement']);
     if(view==='accidentManagement')names.push(['accidents','HeycarAccidents']);
@@ -2649,12 +2652,12 @@
                 <div class="lux-item-title">${escapeHtml(item.title || item.subject || item.fee_type || (isMaint?maintenancePlate(item):vehicleName(item.vehicle_id)))}</div>
                 <div class="lux-item-meta">${taskMeta(table, item)}</div>
               </div>
-              ${isMaint&&["returned","cancelled","canceled"].includes(item.status)?'<span class="badge">取消</span>':statusBadge(item.status || "pending")}
+              ${table==="payment_notices"&&item.payment_state&&item.payment_state!=="legacy"?'<span class="payment-workflow-state">'+escapeHtml(window.HeycarOfficeFeatures.paymentLabel(item))+'</span>':isMaint&&["returned","cancelled","canceled"].includes(item.status)?'<span class="badge">取消</span>':statusBadge(item.status || "pending")}
             </div>
             ${isMaint&&item.cancelled_reason?`<p class="maintenance-cancel-reason">取消原因：${escapeHtml(item.cancelled_reason)}</p>`:""}
             ${driverTaskBody(table, item, isMaint)}
             ${canShowTaskDetail(table, item) ? attachmentLink(item) : ""}
-            ${item.status === "pending" && canShowTaskDetail(table, item) ? `
+            ${table==="payment_notices"&&item.payment_state&&item.payment_state!=="legacy" ? window.HeycarOfficeFeatures.driverPaymentActions(item) : item.status === "pending" && canShowTaskDetail(table, item) ? `
               <div class="lux-item-actions">
                 <button class="danger-btn" data-task-status="${table}:${item.id}:returned">${isMaint?"取消":"退回"}</button>
                 <button class="primary-btn" data-task-status="${table}:${item.id}:${table === "payment_notices" ? "paid" : "completed"}">${table === "payment_notices" ? "確認" : isMaint ? "已完成" : "已完成"}</button>
@@ -6056,7 +6059,7 @@
     people.sort((a,b) => Number(b.id === me) - Number(a.id === me));
     const dateLabel = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "long", day: "numeric", weekday: "long" }).format(new Date());
     return `<div class="staff-home">
-      <header class="staff-welcome"><div><h1>HEYCAR · 員工辦公室</h1><p>公司消息、團隊行程與同事聯繫，都在這裡。</p></div><div class="staff-welcome-widgets"><aside class="staff-office-weather"><div class="staff-weather-heading"><strong>台中市北區</strong><span>${escapeHtml(dateLabel)}</span></div><div data-office-weather>${officeWeatherMarkup()}</div></aside></div></header>
+      <header class="staff-welcome"><div><h1>HEYCAR · 員工辦公室</h1><p>公司消息、團隊行程與同事聯繫，都在這裡。</p></div><div class="staff-welcome-widgets"><div class="office-favorites" id="officeFavoritesRoot" aria-label="我的最愛"></div><aside class="staff-office-weather"><div class="staff-weather-heading"><strong>台中市北區</strong><span>${escapeHtml(dateLabel)}</span></div><div data-office-weather>${officeWeatherMarkup()}</div></aside></div></header>
       <section class="staff-card staff-people"><div class="staff-section-head"><div><h2>我們的夥伴 <span class="staff-count">${people.length}</span></h2><p>點自己留小紙條，點同事開啟對話</p></div></div>
         <div class="staff-people-list">${people.map(staffPersonMarkup).join("")}</div>
       </section>
@@ -6346,7 +6349,8 @@
     if(state.adminView==='accidentManagement')window.HeycarAccidents.mount(document.getElementById('accidentManagementRoot'),{api:apiRequest});
     if(state.adminView==='driverOffboarding')window.HeycarOffboarding.mount(document.getElementById('driverOffboardingRoot'),{api:apiRequest,canApprove:adminCan('driverOffboardingApprove'),alert:showAlert,initialCaseId:state.offboardingCaseId,onChanged:()=>window.HeycarStaffNotifications?.invalidate()});
     if(state.adminView==='driverOffboarding')delete state.offboardingCaseId;
-    if(state.adminView==='payments')window.HeycarPayments.mount(document.getElementById('paymentsRoot'),{api:apiRequest,identity:state.apiSession,escapeHtml,fmtDate,table,statusBadge,rowActions,attachmentLink,today,alert:showAlert,onRows:rows=>{state.data.payment_notices=rows;}});
+    if(state.adminView==='home')window.HeycarOfficeFeatures.mountFavorites(document.getElementById('officeFavoritesRoot'),{api:apiRequest,identity:state.apiSession,options:Object.entries(adminNavLabels).filter(([k])=>['home','vehicleLoans'].includes(k)||adminCan(k)),navigate:key=>document.querySelector('[data-admin-view="'+key+'"]')?.click()});
+    if(state.adminView==='payments')window.HeycarPayments.mount(document.getElementById('paymentsRoot'),{api:apiRequest,identity:state.apiSession,escapeHtml,fmtDate,table,statusBadge,rowActions,attachmentLink,today,alert:showAlert,onRows:rows=>{state.data.payment_notices=rows;},confirm:showConfirm,prompt:showPrompt,onPayment:p=>{Object.assign(state.data.payment_notices.find(x=>x.id===p.id)||{},p);window.HeycarPayments.invalidate();render();}});
     if(state.adminView==="dispatchCenter")void refreshDispatchDay();
     if(state.adminView==="boardManagement")window.HeycarBoardManagement.mount(document.getElementById("boardManagementRoot"),{token:state.apiSession,confirm:showConfirm});
     if(["heyPoints","equipmentManagement"].includes(state.adminView))mountBenefits(true,state.adminView==="heyPoints"?"points":"equipment");
@@ -6697,7 +6701,7 @@
       ? `<button class="ghost-btn" data-modal="keyAccessCode" ${activeKeyAccessCode() ? `data-id="${activeKeyAccessCode().id}"` : ""}>密碼管理</button>`
       : "";
     return `
-      <div class="section-head"><div><h2>車輛租借</h2></div><div class="actions">${keyCodeButton}<button class="primary-btn" data-modal="vehicleLoan">登記使用</button></div></div>
+      <div class="section-head"><div><h2>車輛租借</h2></div><div class="actions">${keyCodeButton}<button class="ghost-btn" type="button" data-quick-loan>快速借用</button><button class="primary-btn" data-modal="vehicleLoan">登記使用</button></div></div>
       <details class="loan-compact-summary"><summary>使用中 ${usingCount} · 預借 ${upcomingCount} · 未結案 ${activeLoans.length}<span>查看車輛使用狀況</span></summary>
       <section class="loan-in-use-section" aria-label="目前使用中的車輛">
         <div class="loan-in-use-head"><div><small>即時使用狀態</small><h3>目前誰正在使用車輛</h3></div><span>${usingCount} 輛使用中</span></div>
@@ -6784,6 +6788,7 @@
       if (loan.status === "completed") return false;
       const sameVehicle = vehicleId ? loan.vehicle_id === vehicleId : normalizedText(loan.plate_no) === plateNo;
       if (!sameVehicle) return false;
+      if(loan.is_quick&&loan.status==='approved'&&!loan.actual_return_at)return true;
       const loanStart = new Date(loan.borrow_at || "").getTime();
       const loanEnd = new Date(loan.return_at || loan.actual_return_at || loan.borrow_at || "").getTime();
       if (Number.isNaN(loanStart) || Number.isNaN(loanEnd)) return false;
@@ -8028,6 +8033,8 @@
         let saved;
         if(type==='maintenanceNotification'&&id&&normalizedRecord.status==='completed'&&item.status!=='completed'){
           const raw=form.querySelector('[data-admin-odometer]')?.value,attach=form.querySelector('[data-admin-attach]')?.checked,photos=attach?form.serviceCompletionPhotos||[]:[];if(raw==null||raw==='')throw new Error('請輸入完成里程');if(attach&&!photos.length)throw new Error('請先上傳照片，或取消勾選上傳照片');form.serviceCompleteRequest ||=crypto.randomUUID();const result=await apiRequest('admin_complete_maintenance',{id,request_id:form.serviceCompleteRequest,expected_updated_at:item.updated_at??null,record:normalizedRecord,odometer:Number(raw),photos,confirmed:true});saved=result.notification;Object.assign(state.data.maintenance_notifications.find(n=>n.id===id)||{},saved);if(result.event?.id)Object.assign(state.data.calendar_events.find(e=>e.id===result.event.id)||{},result.event);window.HeycarServiceManagement.invalidate();window.HeycarDriverReporting?.invalidate();
+        }else if(type==='paymentNotice'){
+          normalizedRecord.report_required=form.querySelector('[name=report_required]')?.disabled?false:(form.querySelector('[name=report_required]')?.checked??false);form.paymentSaveRequest ||=crypto.randomUUID();const result=await apiRequest('payment_notice_save',{id:id||null,request_id:form.paymentSaveRequest,expected_updated_at:item.updated_at??null,record:normalizedRecord});saved=result.payment;state.lastLinePushResult=result.line_push||null;const existing=state.data.payment_notices.find(p=>p.id===saved.id);if(existing)Object.assign(existing,saved);else state.data.payment_notices.unshift(saved);window.HeycarPayments.invalidate();
         }else if (type === "vehicleReturn") {
           const result = await apiRequest("vehicle_loan_action", {id, operation:"return", actual_return_at:normalizedRecord.actual_return_at, expected_updated_at:item.updated_at ?? null});
           saved=result.data;state.data.vehicle_loans=state.data.vehicle_loans.map(row=>row.id===id?saved:row);
@@ -10457,6 +10464,8 @@
 
   document.addEventListener("click", async (e) => {
     const target = e.target.closest("button, a");
+    const quickLoan=e.target.closest('[data-quick-loan]');if(quickLoan){window.HeycarOfficeFeatures.openQuick({api:apiRequest,isRoot:!!state.adminProfile?.is_super_admin,ownId:state.adminProfile?.is_super_admin?'super-admin':state.adminProfile?.id,onLoan:l=>{const old=state.data.vehicle_loans.find(x=>x.id===l.id);if(old)Object.assign(old,l);else state.data.vehicle_loans.unshift(l);render();}});return;}
+    const paymentButton=e.target.closest('[data-driver-payment]');if(paymentButton){const p=state.data.payment_notices.find(p=>p.id===paymentButton.dataset.id);if(!p)return;const ctx={api:apiRequest,confirm:showConfirm,prompt:showPrompt,onPayment:n=>{Object.assign(p,n);render();}};try{if(paymentButton.dataset.driverPayment==='report')window.HeycarOfficeFeatures.reportPayment(p,ctx);else{paymentButton.disabled=true;await window.HeycarOfficeFeatures.paymentAction(p,paymentButton.dataset.driverPayment,ctx);}}catch(error){await showAlert(error.message);}finally{paymentButton.disabled=false;}return;}
     if(target?.dataset.maintenanceTab){state.driverMaintenanceTab=target.dataset.maintenanceTab;render();return;}
     if (target?.dataset.flightFollow || target?.dataset.flightUnfollow) {
       const followButtons=[...(target.closest('.flight-follow-actions')||target.parentElement).querySelectorAll('[data-flight-follow],[data-flight-unfollow]')];followButtons.forEach(b=>b.disabled=true);

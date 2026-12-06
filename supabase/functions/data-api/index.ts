@@ -1,3 +1,4 @@
+import {officeFeatureActions,createOfficeFeatureHandler} from './office-features.mjs';
 import {createLineNotifier} from './line-notifications.mjs';
 import {createServiceManagementHandler,serviceManagementActions} from './service-management.mjs';
 import {createAccidentHandler,accidentActions} from './accidents.mjs';
@@ -1391,7 +1392,7 @@ async function assertVehicleLoanAvailable(record: Record<string, unknown>, editi
 
   let query = db
     .from("vehicle_loans")
-    .select("id,vehicle_id,plate_no,requested_by_name,borrow_at,return_at,actual_return_at,purpose,status")
+    .select("id,vehicle_id,plate_no,requested_by_name,borrow_at,return_at,actual_return_at,purpose,status,is_quick")
     .neq("status", "completed");
   if (vehicleId) query = query.eq("vehicle_id", vehicleId);
   else query = query.ilike("plate_no", plateNo);
@@ -1400,6 +1401,7 @@ async function assertVehicleLoanAvailable(record: Record<string, unknown>, editi
 
   const conflict = (data || []).find((loan: Record<string, unknown>) => {
     if (editingId && loan.id === editingId) return false;
+    if(loan.is_quick&&loan.status==='approved'&&!loan.actual_return_at)return true;
     const loanStart = parseTime(loan.borrow_at);
     const loanEnd = parseTime(loan.return_at || loan.actual_return_at || loan.borrow_at);
     if (loanStart === null || loanEnd === null) return false;
@@ -1635,6 +1637,8 @@ Deno.serve(async (req) => {
     if (!session) return json({ error: "SESSION_EXPIRED" }, 401);
     if(/^(?:points_|reward_save$|redemption_process$|equipment_|operation_(?:photo|photo_ticket|photos|storage)$)/.test(String(body.action))){const result=await createBenefitsHandler({db,adminCan,media:operationalMediaStore(),driverCan:driverBenefitsAccess})(body,session);return json(result.body,result.status);}
     if(body.table==="driver_links")return json({error:"連結管理已停用"},410);
+    if(officeFeatureActions.includes(body.action)){const result=await createOfficeFeatureHandler({db,adminCan,driverCan:driverBenefitsAccess,media:operationalMediaStore()})(body,session);if(result.status===200&&body.action==='payment_notice_save'&&!body.id&&body.record?.line_push_enabled!==false&&body.record?.line_push_enabled!=='false'){try{result.body.line_push=await pushLineForRecord('payment_notices',result.body.payment);}catch{result.body.line_push={ok:false,error:'LINE_NOTIFICATION_FAILED'};}}return json(await signStorageUrls(result.body),result.status);}
+    if(['office_favorites','office_feature_requests','office_payment_receipts'].includes(body.table)||body.table==='payment_notices'&&body.action==='insert')return json({error:'請使用新版費用及個人功能流程'},403);
     if (body.action === "vehicle_loan_action") {
       const result=await createLoanActionHandler({db})(body,session);return json(result.body,result.status);
     }
@@ -2057,7 +2061,7 @@ Deno.serve(async (req) => {
         if (body.action === "insert") {
           body.record.requested_by_admin_id = session.admin_user_id || null;
           body.record.requested_by_name = session.admin_name || "同仁";
-          body.record.status = "pending_approval";
+          delete body.record.is_quick;body.record.status = "pending_approval";
           for(const key of ["approved_at","actual_return_at","closed_at"])body.record[key]=null;
           await assertVehicleLoanAvailable(body.record || {});
           body.record.requested_by_name = compactText(session.admin_name, session.is_super_admin ? "最高管理員" : "管理者");
@@ -2068,7 +2072,7 @@ Deno.serve(async (req) => {
           if(loan.updated_at!==body.loan_expected_updated_at)return json({error:"租借紀錄已更新，請重新整理後再編輯"},409);
           if(body.record.status && body.record.status!==loan.status)return json({error:"請使用核准、登記還車或確認結案按鈕"},400);
           // Generic editing cannot overwrite a concurrent workflow transition.
-          for(const key of ['status','requested_by_admin_id','requested_by_name','approved_at','actual_return_at','closed_at'])delete body.record[key];
+          for(const key of ['status','requested_by_admin_id','requested_by_name','approved_at','actual_return_at','closed_at','is_quick'])delete body.record[key];
           await assertVehicleLoanAvailable({...loan,...body.record},compactText(body.id));
         } else if (!session.is_super_admin) {
           return json({error:"LOAN_ACTION_NOT_ALLOWED"},403);

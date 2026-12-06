@@ -1,6 +1,17 @@
 # HEYCAR 專案交接文件
 
 
+## 2026-12-06 最愛、未回報、快速租借與費用（目前最新）
+
+已發布增量20261206010000／data-api／前端Worker `9d90fb76-edae-416b-bd4b-c87c93e4ea41`，app／office-features／admin-payments／service-management JS20261206-1，新增office-features CSS，R2不變。內部員工首頁桌面三格個人最愛，只准有權限系統功能、按帳號DB保存、revision CAS，手機隱藏。今日未回報取代未回保，頂列今日數字、明細今天加前7天／50筆／日期排序，完成取消排除，原快取及部門範圍不變。
+
+車輛租借快速借還：末四碼電話鍵盤、完整車牌明選，root可選啟用員工圓頭像代辦，其他本人。quick借用即approved、不捏造預計歸還；quick歸還completed，普通員工還原一般借用仍待後台確認。伺服器時間、request與車輛鎖／CAS、稽核，原預約及舊路徑防繞過；不改正式配車／歷史／檔案。
+
+新費用預設需收據：司機已繳費上傳JPEG→待審核→後台通過／退回。可選無回報通知→後台確認完成；或代扣確認→司機同意→待代扣→後台代扣完成，不要收據、不實際扣薪／銀行。payment_state獨立於paid，舊單legacy與原狀保留，新薪資仍原流程。私人R2簽收綁本人費用，收據按需讀；已回報不能改派，photos owner再驗。office-features.mjs專用權限／SQLguard／CAS／request／audit，不許generic繞新流程，LINE保留發起勾選與防重。
+
+合成SQL與Edge／WebKit完整四流程通過；正式93表備份、副本實際constraints／交易演練、原欄位雜湊守衛、三角色唯讀與六資產核對，短效session已清。沒有正式測試借還／費用／照片或LINE。已知舊test-loans-chat缺既有rpc mock尚未更新，不把它當現行驗證。詳見docs/2026-12-06-office-shortcuts-loans-and-payments.md。
+
+
 ## 2026-12-04 手機後台頁首（目前最新）
 
 已發布前端Worker `6c5295a5-2f35-4434-bc13-81032cd1faaf`，admin-ui／vehicle-inspections CSS20261204-1。修正通知數字與未回保框擠壓部門姓名，導致逐字直排、sticky頁首過高：後台760px以下隱藏長身分文字／天氣，保留原LOGO、全部操作與計數，鈴鐺數字角標、359px以下進一步縮寬。桌面保留身分ellipsis；司機及車商不套用。車檢操作同列、refresh圖示，小手機僅操作列橫滑。
