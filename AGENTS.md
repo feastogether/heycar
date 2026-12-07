@@ -145,3 +145,5 @@
 
 - 2026-12-06個人最愛只准現有有權限系統key，最多3個、帳號隔離與revision/request，1024px以下不顯示。未回報頂列數字限今日，明細今日加前7天、去重、完成取消排除，不能順便開他部門或加輪詢。quick借還不寫車輛配車／driver_history；本人操作、root代辦、DB時間、車輛鎖與原預約互斥。舊一般借還審核不自動全放寬。
 - 費用新單需收據→待審核→人工通過，代扣先本人同意才能完成，無回報僅通知後台明確確認；不是自動扣薪／銀行。舊payment_state=legacy與原status不回填，新薪資維持原流程。receipt綁driver/payment/photo、私人R2直傳與簽收、owner再驗、有回報不可改派；新流程專用RPC／guard／CAS／request/audit，不允許generic標paid。正式驗證只讀與未送出表單，不發真實LINE或建假費用借車。
+
+- 下線取消須保留20261207010000的批次取消同步trigger；不能只設batch.cancelled_at留下pending任務。已通過及照片不改，狀態修復保留audit。車檢移除沿用可復原batch軟刪／CAS／confirmed，不物理刪除；已取消批次不得顯示失效的取消／審核／拍攝操作，移除後清除明細選取並回清單，復原不重啟取消任務。
