@@ -40,4 +40,3 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
   console.log('PASS: legacy cancellation reproduced/repaired, reversible removal/idempotency/driver denial, future cancellation synchronized, approved results and vehicle records preserved');
  }finally{await inspections.close();if(!folder.startsWith(path.resolve('.fleet-preview')+path.sep))throw Error('Unsafe cleanup');fs.rmSync(folder,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});
-
