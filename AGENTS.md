@@ -147,3 +147,5 @@
 - 費用新單需收據→待審核→人工通過，代扣先本人同意才能完成，無回報僅通知後台明確確認；不是自動扣薪／銀行。舊payment_state=legacy與原status不回填，新薪資維持原流程。receipt綁driver/payment/photo、私人R2直傳與簽收、owner再驗、有回報不可改派；新流程專用RPC／guard／CAS／request/audit，不允許generic標paid。正式驗證只讀與未送出表單，不發真實LINE或建假費用借車。
 
 - 下線取消須保留20261207010000的批次取消同步trigger；不能只設batch.cancelled_at留下pending任務。已通過及照片不改，狀態修復保留audit。車檢移除沿用可復原batch軟刪／CAS／confirmed，不物理刪除；已取消批次不得顯示失效的取消／審核／拍攝操作，移除後清除明細選取並回清單，復原不重啟取消任務。
+
+- 安椅借用人更正僅equipmentManagement後台，走equipment_borrower_change專用RPC／正式staff／request payload／loan CAS及鎖；只改仍borrowed的driver_id，保留borrowed_at、照片owner／路徑、原item與before/after audit。revision觸發器也涵蓋舊歸還，不能移除。新借用人仍需本人拍照歸還，舊人不能還，已歸還紀錄不可更正；不可為方便開放generic寫equipment_loans或私人更正表。

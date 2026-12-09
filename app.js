@@ -142,7 +142,7 @@
       notifications:["HeycarStaffNotifications","./assets/staff-notifications.js?v=20261201-1"],
       office:["HeycarOfficeTodos","./assets/office-todos.js?v=20261121-4"],
       payments:["HeycarPayments","./assets/admin-payments.js?v=20261206-1"],
-      benefits:["HeycarBenefits","./assets/driver-benefits.js?v=20261203-1"],
+      benefits:["HeycarBenefits","./assets/driver-benefits.js?v=20261209-1"],
       inspections:["HeycarVehicleInspections","./assets/vehicle-inspections.js?v=20261207-1"],
       reporting:["HeycarDriverReporting","./assets/driver-reporting.js?v=20261126-8"],
       archive:["HeycarArchive","./assets/archive-download.js?v=20261120-1"],
