@@ -56,3 +56,8 @@
 @media(max-width:560px){.office-mail-toolbar{padding:10px 13px}.office-mail-row{flex-direction:column;align-items:stretch;gap:8px}.office-mail-row .actions button{flex:1}.office-mail-dialog footer{gap:5px}}
 
 .o-stage .o-seat-label{z-index:4}
+
+/* Scene objects stay keyboard accessible without labels floating above the model. */
+.o-stage .o-feature-quiet:not(:focus-visible){width:1px;height:1px;min-height:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);pointer-events:none}
+.o-stage .o-feature-quiet{left:16px;bottom:16px;transform:none}
+.o-stage .o-seat-label small[hidden]{display:none}

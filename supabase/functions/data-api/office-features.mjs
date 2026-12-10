@@ -18,8 +18,15 @@ export function createOfficeFeatureHandler({db,adminCan,driverCan=async()=>true,
   if(body.action==='quick_loan_parking'){
    // Validate the active employee with the same authoritative actor as quick borrowing.
    const directory=await rpc('office_quick_directory',{p_staff:staff,p_digits:'',p_people:null,p_page:1});
-   const result=await db.from('vehicles').select('id,plate_no,brand,model,status,lease_status').eq('status','公務車').order('plate_no').order('id');if(result.error)throw result.error;
-   const vehicles=(result.data||[]).filter(v=>v.lease_status!=='出售');
+   const result=await db.from('vehicles')
+    .select('id,plate_no,brand,model,status,lease_status,assigned_driver_names')
+    .or('status.eq.公務車,assigned_driver_names.ilike.%公務車%').order('plate_no').order('id');
+   if(result.error)throw result.error;
+   const vehicles=(result.data||[]).filter(vehicle=>{
+    if(vehicle.lease_status==='出售'||['出售','報廢'].includes(vehicle.status))return false;
+    const names=String(vehicle.assigned_driver_names||'').split(/[\s、,，/／;；]+/);
+    return vehicle.status==='公務車'||names.includes('公務車');
+   }).map(({assigned_driver_names,...vehicle})=>vehicle);
    const loans=vehicles.length?await db.from('vehicle_loans').select('id,vehicle_id,requested_by_name,requested_by_admin_id,borrow_at,status,actual_return_at,updated_at,is_quick').in('vehicle_id',vehicles.map(v=>v.id)).neq('status','completed'):{data:[]};if(loans.error)throw loans.error;
    return {status:200,body:{actor:directory.actor,vehicles:vehicles.map(v=>({...v,loans:(loans.data||[]).filter(l=>l.vehicle_id===v.id).map(l=>({id:l.id,name:l.requested_by_name,borrower:l.requested_by_admin_id||'super-admin',borrow_at:l.borrow_at,status:l.status,actual_return_at:l.actual_return_at,updated_at:l.updated_at,is_quick:l.is_quick}))}))}};
   }
