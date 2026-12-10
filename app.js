@@ -142,7 +142,8 @@
       notifications:["HeycarStaffNotifications","./assets/staff-notifications.js?v=20261201-1"],
       office:["HeycarOfficeTodos","./assets/office-todos.js?v=20261121-4"],
       payments:["HeycarPayments","./assets/admin-payments.js?v=20261206-1"],
-      benefits:["HeycarBenefits","./assets/driver-benefits.js?v=20261209-1"],
+      equipmentTools:["HeycarEquipmentTools","./assets/equipment-tools.js?v=20261210-1"],
+      benefits:["HeycarBenefits","./assets/driver-benefits.js?v=20261210-1"],
       inspections:["HeycarVehicleInspections","./assets/vehicle-inspections.js?v=20261207-1"],
       reporting:["HeycarDriverReporting","./assets/driver-reporting.js?v=20261126-8"],
       archive:["HeycarArchive","./assets/archive-download.js?v=20261120-1"],
@@ -577,6 +578,7 @@
     if((['insert','update','delete'].includes(action)&&['drivers','vehicles','insurance_partners','calendar_events'].includes(payload.table))||['save_vehicle_change','cancel_vehicle_change','complete_driver_onboarding','cancel_service_schedule','complete_vehicle_service_schedule'].includes(action))window.HeycarDriverReporting?.invalidate?.();
     if((['insert','update','delete'].includes(action)&&['drivers','vehicles'].includes(payload.table))||['save_vehicle_change','cancel_vehicle_change','complete_driver_onboarding'].includes(action)||action==='offboarding_write'&&payload.operation==='close')window.HeycarPayments?.invalidate();
     if((['insert','update','delete'].includes(action)&&['maintenance_notifications','calendar_events'].includes(payload.table))||['save_service_schedule','sync_service_schedule','complete_service_schedule','cancel_service_schedule','admin_complete_maintenance','driver_cancel_maintenance'].includes(action))window.HeycarServiceManagement?.invalidate();
+    if(action==='vehicle_loan_action'||action==='quick_loan_write'||['insert','update','delete'].includes(action)&&payload.table==='vehicle_loans'){state.loanPending=undefined;state.loanCountVersion=(state.loanCountVersion||0)+1;}
     if(result.line_push&&['create_maintenance_broadcast','inspection_create','inspection_create_handover','inspection_edit_batch','inspection_review','offboarding_write'].includes(action))await showAlert(linePushSummary(result.line_push),'LINE 推播結果');
     return result;
   }
@@ -1622,6 +1624,7 @@
     if(view==='payments'&&!state.admin)names.push(['inspections','HeycarVehicleInspections']);
     if(['heyPoints','equipmentManagement','equipmentLoans','maintenance','maintenanceManagement','serviceRecords','calendar','storage'].includes(view))names.push(['inspections','HeycarVehicleInspections'],['benefits','HeycarBenefits']);
     if(state.admin&&['serviceRecords','maintenanceManagement'].includes(view))names.push(['serviceManagement','HeycarServiceManagement']);
+    if(['equipmentManagement','equipmentLoans'].includes(view))names.push(['equipmentTools','HeycarEquipmentTools']);
     if(view==='accidentManagement')names.push(['accidents','HeycarAccidents']);
     if(view==='driverOffboarding')names.push(['offboarding','HeycarOffboarding']);
     if(view==='vehicleInspections')names.push(['inspections','HeycarVehicleInspections'],['archive','HeycarArchive']);
@@ -2061,9 +2064,10 @@
     catch(error){inspectionSummaryAt=Date.now();inspectionSummarySession=token;}
     finally {inspectionSummaryLoading=false;}
   }
+  function adminNavPending(key){if(key==='feedbacks')return state.feedbackPending??(state.data.feedbacks||[]).filter(row=>!row.admin_reply).length;if(key==='vehicleLoans')return state.loanPending??(state.data.vehicle_loans||[]).filter(row=>['pending_approval','return_pending'].includes(row.status)).length;return 0;}
   function benefitsPlaceholder(){return '<div id="benefitsRoot"></div>';}
   document.addEventListener("click",event=>{const b=event.target.closest("[data-service-photos]");if(b)window.HeycarBenefits.showPhotos({api:apiRequest,referenceId:b.dataset.servicePhotos,title:"保養完成照片"});});
-  function mountBenefits(admin,mode){window.HeycarBenefits?.mount(document.getElementById("benefitsRoot"),{api:apiRequest,admin,mode,drivers:state.data.drivers||[],confirm:showConfirm});}
+  function mountBenefits(admin,mode){const root=document.getElementById("benefitsRoot");window.HeycarBenefits?.mount(root,{api:apiRequest,admin,mode,drivers:state.data.drivers||[],confirm:showConfirm});if(mode==="equipment")window.HeycarEquipmentTools?.mount(root,{api:apiRequest,admin,driverId:state.user?.id,confirm:showConfirm,refresh:()=>root.querySelector("[data-benefit-refresh]")?.click()});}
   function inspectionPlaceholder() {return '<div id="vehicleInspectionsRoot"></div>';}
   function mountVehicleInspections(driver) {
     window.HeycarVehicleInspections?.mount(document.getElementById("vehicleInspectionsRoot"), {driver,driverId:driver?state.user.id:null,identity:driver?'driver:'+state.user.id:'admin:'+currentAdminChatId(),api:apiRequest,confirm:showConfirm,prompt:showPrompt,alert:showAlert});
@@ -5733,7 +5737,7 @@
       if (!items.length) return "";
       return `<section class="nav-group">
         <div class="nav-group-title"><span>${escapeHtml(department)}</span></div>
-        <div class="nav-group-items">${items.map(([key, text, icon]) => `<button class="nav-btn ${state.adminView === key ? "active" : ""}" data-admin-view="${key}" title="${escapeHtml(state.navigation?.config?.labels?.[key]||adminNavLabels[key]||text)}"><span class="nav-icon">${icon}</span><span class="nav-label">${escapeHtml(state.navigation?.config?.labels?.[key]||adminNavLabels[key]||text)}</span>${key==="feedbacks"&&(state.feedbackPending??(state.data.feedbacks||[]).filter(row=>!row.admin_reply).length)?`<b class="nav-unread-badge">${(state.feedbackPending??(state.data.feedbacks||[]).filter(row=>!row.admin_reply).length)}</b>`:""}</button>`).join("")}</div>
+        <div class="nav-group-items">${items.map(([key, text, icon]) => `<button class="nav-btn ${state.adminView === key ? "active" : ""}" data-admin-view="${key}" title="${escapeHtml(state.navigation?.config?.labels?.[key]||adminNavLabels[key]||text)}"><span class="nav-icon">${icon}</span><span class="nav-label">${escapeHtml(state.navigation?.config?.labels?.[key]||adminNavLabels[key]||text)}</span>${adminNavPending(key)?`<b class="nav-unread-badge">${adminNavPending(key)}</b>`:""}</button>`).join("")}</div>
       </section>`;
     }).join("");
   }
@@ -5883,13 +5887,14 @@
   }
 
   function loadAdminChat() {
-    if(adminChatLoadSession!==state.apiSession){adminChatLoadSession=state.apiSession;adminChatLoadPromise=null;state.adminChatContactId="";state.adminChatDraft="";state.chatNotificationInitialized=false;state.chatSince="";state.chatDirectoryAt=0;state.chatMentions=[];state.chatGroupCursors={};state.chatGroupReaders={};state.feedbackPending=0;state.data.admin_chat_messages=[];state.data.admin_chat_groups=[];state.data.admin_chat_group_messages=[];}
+    if(adminChatLoadSession!==state.apiSession){adminChatLoadSession=state.apiSession;adminChatLoadPromise=null;state.adminChatContactId="";state.adminChatDraft="";state.chatNotificationInitialized=false;state.chatSince="";state.chatDirectoryAt=0;state.chatMentions=[];state.chatGroupCursors={};state.chatGroupReaders={};state.feedbackPending=0;state.loanPending=undefined;state.data.admin_chat_messages=[];state.data.admin_chat_groups=[];state.data.admin_chat_group_messages=[];}
     if (!adminChatLoadPromise) {const pending=fetchAdminChat().finally(() => {if(adminChatLoadPromise===pending)adminChatLoadPromise = null;});adminChatLoadPromise=pending;}
     return adminChatLoadPromise;
   }
 
   async function fetchAdminChat() {
     if (!state.admin || !state.apiSession) return;
+    const loanCountVersion=state.loanCountVersion||0;
     const session = state.apiSession;
     const contactId = state.adminChatContactId || "";
     const oldMessages=new Set((state.data.admin_chat_messages||[]).map(item=>item.id));
@@ -5914,6 +5919,8 @@
     }
     state.feedbackPending=Number(result.feedback_count||0);
     const feedbackButton=document.querySelector('[data-admin-view="feedbacks"]');if(feedbackButton){feedbackButton.querySelector('.nav-unread-badge')?.remove();if(state.feedbackPending)feedbackButton.insertAdjacentHTML('beforeend','<b class="nav-unread-badge">'+state.feedbackPending+'</b>');}
+    if(result.vehicle_loan_count!=null&&loanCountVersion===(state.loanCountVersion||0))state.loanPending=Number(result.vehicle_loan_count||0);
+    const loanButton=document.querySelector('[data-admin-view="vehicleLoans"]');if(loanButton){loanButton.querySelector('.nav-unread-badge')?.remove();if(adminNavPending('vehicleLoans'))loanButton.insertAdjacentHTML('beforeend','<b class="nav-unread-badge">'+adminNavPending('vehicleLoans')+'</b>');}
     state.chatNotificationInitialized=true;
     state.data.admin_chat_messages = result.incremental?[...new Map([...(state.data.admin_chat_messages||[]),...(result.admin_chat_messages||[])].map(row=>[row.id,row])).values()]:result.admin_chat_messages||[];
     if(result.snapshot_at)state.chatSince=result.snapshot_at;

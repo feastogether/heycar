@@ -17,7 +17,7 @@ import { createDriverReportingHandler } from "./driver-reporting.mjs";
 import { createEmployeeWorkflowHandler } from "./employee-workflow.mjs";
 import { createOnboardingHandler } from "./onboarding-workflow.mjs";
 import { createInspectionHandler } from "./vehicle-inspections.mjs";
-import { createLoanActionHandler } from "./vehicle-loans.mjs";
+import {createLoanActionHandler,vehicleLoanPendingCount} from "./vehicle-loans.mjs";
 
 const cors = {
   "Access-Control-Allow-Origin": "https://heycar.airvan.workers.dev",
@@ -1923,13 +1923,14 @@ Deno.serve(async (req) => {
       const messages = [...byId.values()].sort((a, b) => compactText(a.created_at).localeCompare(compactText(b.created_at)));
       const groups = await loadAdminChatGroups(myChatId);
       const feedback = await adminCan(session,"feedbacks") ? await db.from("feedbacks").select("id",{count:"exact",head:true}).or("admin_reply.is.null,admin_reply.eq.") : {count:0};
+      const loanCount=await vehicleLoanPendingCount(db,session,adminCan).catch(()=>null);
       let groupMessages: {messages:Record<string,unknown>[],has_more:boolean,readers?:Record<string,unknown>[],incremental?:boolean,has_more_new?:boolean} = { messages:[], has_more:false };
       const groupId = compactText(body.group_id);
       if (groupId) {
         if (!groups.some((group: any)=>group.id===groupId)) return json({error:"你不是這個群組的成員"},403);
         const after=Number(body.group_after||0);if(!Number.isSafeInteger(after)||after<0)return json({error:"無效的訊息位置"},400);groupMessages = await loadAdminGroupMessages(groupId,0,after);
       }
-      return json(await signStorageUrls({ admin_users: users.data, admin_chat_messages: messages, snapshot_at:snapshotAt,incremental:!!since,admin_chat_groups:groups, feedback_count:feedback.count||0, group_id:groupId, group_messages:groupMessages.messages, group_readers:groupMessages.readers||[],group_incremental:!!groupMessages.incremental,group_has_more_new:!!groupMessages.has_more_new, group_has_more:groupMessages.has_more }));
+      return json(await signStorageUrls({ admin_users: users.data, admin_chat_messages: messages, snapshot_at:snapshotAt,incremental:!!since,admin_chat_groups:groups, feedback_count:feedback.count||0, vehicle_loan_count:loanCount, group_id:groupId, group_messages:groupMessages.messages, group_readers:groupMessages.readers||[],group_incremental:!!groupMessages.incremental,group_has_more_new:!!groupMessages.has_more_new, group_has_more:groupMessages.has_more }));
     }
     if (body.action === "send_admin_chat_message") {
       if (session.session_type !== "admin") return json({ error: "ADMIN_PERMISSION_DENIED" }, 403);

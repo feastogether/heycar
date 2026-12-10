@@ -149,3 +149,6 @@
 - 下線取消須保留20261207010000的批次取消同步trigger；不能只設batch.cancelled_at留下pending任務。已通過及照片不改，狀態修復保留audit。車檢移除沿用可復原batch軟刪／CAS／confirmed，不物理刪除；已取消批次不得顯示失效的取消／審核／拍攝操作，移除後清除明細選取並回清單，復原不重啟取消任務。
 
 - 安椅借用人更正僅equipmentManagement後台，走equipment_borrower_change專用RPC／正式staff／request payload／loan CAS及鎖；只改仍borrowed的driver_id，保留borrowed_at、照片owner／路徑、原item與before/after audit。revision觸發器也涵蓋舊歸還，不能移除。新借用人仍需本人拍照歸還，舊人不能還，已歸還紀錄不可更正；不可為方便開放generic寫equipment_loans或私人更正表。
+
+- 2026-12-10 安椅可借用品可由equipmentManagement後台指定本人司機（equipment_borrower_assign），item CAS／鎖／request、DB借出時間與admin來源／正式actor必須保留，不造照片、不改舊借用。QR是新的確認免拍照借還模式，原拍照借還SQL不放寬；只有equipmentLoans司機session，按確認才寫、禁止GET或開連結即借還，後端重新驗證同一借用人／最新狀態／loan CAS／request與唯一未還索引。借還來源／DB時間／audit保留，不能信任body.driver_id。QR UUID是識別不是認證；只解碼本站連結，不導向掃到的任意網址。相機僅裝置端辨識，完成／關閉／離頁停止；vendor僅按需載入。每張用品完整歷史用DB30筆分頁，圖片按需，不用全域最新500筆當完整。
+- 車輛租借選單badge只計pending_approval＋return_pending，後端exact head與原權限，沿用現有更新週期、不新增全量輪詢；局部操作失效與版本戳防晚回覆覆蓋。借用中數量仍屬其他既有通知的語意，不能混為一談。

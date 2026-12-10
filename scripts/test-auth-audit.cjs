@@ -147,6 +147,8 @@ function fixture(adminCode = "unit-secure-admin", bindings = {}) {
     console: { error() {}, warn() {}, log() {} },
     validDriverRegionChange:require('../supabase/functions/data-api/driver-regions.mjs').validDriverRegionChange,
     vehicleChangeActions:require('../supabase/functions/data-api/vehicle-changes.mjs').vehicleChangeActions,
+    vehicleLoanPendingCount:require('../supabase/functions/data-api/vehicle-loans.mjs').vehicleLoanPendingCount,
+    createLoanActionHandler:require('../supabase/functions/data-api/vehicle-loans.mjs').createLoanActionHandler,
     createVehicleChangeHandler:require('../supabase/functions/data-api/vehicle-changes.mjs').createVehicleChangeHandler,
     officeActions:require('../supabase/functions/data-api/office-operations.mjs').officeActions,
     createOfficeHandler:require('../supabase/functions/data-api/office-operations.mjs').createOfficeHandler,

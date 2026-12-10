@@ -1,3 +1,9 @@
+export async function vehicleLoanPendingCount(db,session,adminCan){
+ if(session.session_type!=='admin'||!await adminCan(session,'vehicleLoans'))return 0;
+ const result=await db.from('vehicle_loans').select('id',{count:'exact',head:true}).in('status',['pending_approval','return_pending']);
+ if(result.error)throw result.error;
+ return result.count||0;
+}
 export function createLoanActionHandler({db}) {
  return async (body,session)=>{
   const fail=(error,status=400)=>({body:{error},status});

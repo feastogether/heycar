@@ -1,5 +1,5 @@
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-export const benefitActions=['points_load','points_award','reward_save','points_redeem','redemption_process','equipment_load','equipment_borrower_info','equipment_borrower_change','equipment_save','equipment_remove','equipment_borrow','equipment_return','operation_photo','operation_photo_ticket','operation_photos','operation_storage'];
+export const benefitActions=['points_load','points_award','reward_save','points_redeem','redemption_process','equipment_load','equipment_item_history','equipment_qr_info','equipment_qr_action','equipment_borrower_info','equipment_borrower_change','equipment_borrower_assign','equipment_save','equipment_remove','equipment_borrow','equipment_return','operation_photo','operation_photo_ticket','operation_photos','operation_storage'];
 export function createBenefitsHandler({db,adminCan,cryptoApi=globalThis.crypto,media=null,driverCan=async()=>true}){
  return async(body,session)=>{
   const fail=(error,status=400)=>({body:{error},status}),isAdmin=session.session_type==='admin';let driver=session.session_type==='driver'?session.driver_id:null;
@@ -11,14 +11,27 @@ export function createBenefitsHandler({db,adminCan,cryptoApi=globalThis.crypto,m
   const rpc=async(name,args)=>{const result=await db.rpc(name,args);if(result.error)throw result.error;return result.data;};
   const sign=async rows=>{for(const bucketName of new Set(rows.map(row=>row.bucket||'driver-operations'))){const group=rows.filter(row=>(row.bucket||'driver-operations')===bucketName);for(let i=0;i<group.length;i+=100){const chunk=group.slice(i,i+100),result=await (media?.bucket(bucketName)||db.storage.from(bucketName)).createSignedUrls(chunk.map(row=>row.storage_path||row.path),600);if(result.error)throw result.error;chunk.forEach((row,j)=>row.url=result.data[j]?.signedUrl||'');}}return rows;};
   try{
-   if(body.action==='equipment_borrower_info'||body.action==='equipment_borrower_change'){
+   if(body.action==='equipment_item_history'){
+    if(!isAdmin)return fail('僅授權後台可查看完整用品歷史',403);
+    if(!uuid(body.item_id)||!Number.isSafeInteger(body.page??1)||(body.page??1)<1||(body.page??1)>10000)return fail('用品編號或頁碼錯誤');
+    return {body:{data:await rpc('equipment_item_history',{p_item:body.item_id,p_page:body.page??1})},status:200};
+   }
+   if(['equipment_qr_info','equipment_qr_action'].includes(body.action)){
+    if(isAdmin||!driver)return fail('請使用司機帳號掃碼借還',403);
+    if(!uuid(body.item_id))return fail('用品QR Code格式錯誤');
+    if(body.action==='equipment_qr_info')return {body:{data:await rpc('equipment_qr_info',{p_item:body.item_id,p_driver:driver})},status:200};
+    if(body.confirmed!==true||!['borrow','return'].includes(body.operation)||!uuid(body.request_id)||!Number.isSafeInteger(body.revision)||body.revision<1||(body.operation==='return'&&!uuid(body.loan_id))||(body.operation==='borrow'&&body.loan_id!=null))return fail('請確認用品狀態後再借還');
+    return {body:{data:await rpc('equipment_qr_action',{p_driver:driver,p_item:body.item_id,p_operation:body.operation,p_loan:body.loan_id??null,p_revision:body.revision,p_request:body.request_id})},status:200};
+   }
+   if(['equipment_borrower_info','equipment_borrower_change','equipment_borrower_assign'].includes(body.action)){
     if(!isAdmin)return fail('僅授權後台可更正借用人',403);
     if(!uuid(body.item_id))return fail('用品編號錯誤');
     if(body.action==='equipment_borrower_info'){
      const data=await rpc('equipment_borrower_info',{p_item:body.item_id}),drivers=await rpc('selectable_driver_directory',{});
      return {body:{data:{...data,drivers:drivers.map(d=>({id:d.id,name:d.name}))}},status:200};
     }
-    if(body.confirmed!==true||!uuid(body.loan_id)||!uuid(body.driver_id)||!uuid(body.request_id)||!Number.isSafeInteger(body.revision)||body.revision<1||typeof body.reason!=='string'||!body.reason.trim()||body.reason.length>500)return fail('請確認借用人與更正原因');
+    if(body.confirmed!==true||(body.action==='equipment_borrower_change'&&!uuid(body.loan_id))||!uuid(body.driver_id)||!uuid(body.request_id)||!Number.isSafeInteger(body.revision)||body.revision<1||typeof body.reason!=='string'||!body.reason.trim()||body.reason.length>500)return fail('請確認借用人與更正原因');
+    if(body.action==='equipment_borrower_assign')return {body:{data:await rpc('equipment_borrower_assign',{p_staff:session.is_super_admin?'super-admin':session.admin_user_id,p_item:body.item_id,p_driver:body.driver_id,p_revision:body.revision,p_request:body.request_id,p_reason:body.reason})},status:200};
     return {body:{data:await rpc('equipment_borrower_change',{p_staff:session.is_super_admin?'super-admin':session.admin_user_id,p_item:body.item_id,p_loan:body.loan_id,p_driver:body.driver_id,p_revision:body.revision,p_request:body.request_id,p_reason:body.reason})},status:200};
    }
    if(body.action==='operation_storage'){
