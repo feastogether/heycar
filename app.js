@@ -6057,6 +6057,18 @@
       if(!root.isConnected)return;root.innerHTML='<button class="office-todo-count" type="button" aria-label="待辦載入失敗，點選重試" title="'+escapeHtml(error.message)+'"><span>待我處理</span><strong>—</strong></button>';root.querySelector('button').onclick=mountOfficeTodos;
     });
   }
+  // Local-only design entry; no production data writes or new staff permissions.
+  const officeDesignPreview=()=>['127.0.0.1','localhost','[::1]'].includes(location.hostname);
+  async function openOfficeDesign(){
+    if(!state.admin||!officeDesignPreview()||document.querySelector('.office3d-dialog'))return;
+    const dialog=document.createElement('dialog');dialog.className='office3d-dialog';dialog.innerHTML='<div id="office3dEmbedded"><p class="office-loading">正在建立辦公室…</p></div>';document.body.append(dialog);dialog.showModal();let controller;
+    const remove=()=>{dialog.close();dialog.remove();};dialog.addEventListener('cancel',e=>{e.preventDefault();if(controller)void controller.close();else remove();});
+    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261210-design1';document.head.append(link);}
+      const {mount}=await import('./assets/office-3d.mjs?v=20261210-design1');if(!dialog.isConnected)return;
+      const people=(state.data.admin_users||[]).filter(p=>p.active!==false).map(p=>({id:p.id,name:p.name})),me=currentAdminChatId();if(!people.some(p=>p.id===me))people.unshift({id:me,name:currentAdminChatName()});
+      controller=await mount(dialog.querySelector('#office3dEmbedded'),{people,me,identity:'admin:'+me,canEdit:!!state.adminProfile?.is_super_admin||adminCan('adminUsers'),onClose:remove,onChat:id=>{controller?.dispose();remove();document.querySelector('[data-open-staff-chat="'+CSS.escape(id)+'"]')?.click();}});
+    }catch(error){remove();await showAlert('辦公室預覽載入失敗，請重試。');}
+  }
   function adminHome() {
     const announcements = [...(state.data.staff_announcements || [])].sort((a, b) => Number(b.pinned) - Number(a.pinned) || String(b.created_at).localeCompare(String(a.created_at)));
     const people = (state.data.admin_users || []).filter(user => user.active !== false);
@@ -6067,7 +6079,7 @@
     const dateLabel = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "long", day: "numeric", weekday: "long" }).format(new Date());
     return `<div class="staff-home">
       <header class="staff-welcome"><div><h1>HEYCAR · 員工辦公室</h1><p>公司消息、團隊行程與同事聯繫，都在這裡。</p></div><div class="staff-welcome-widgets"><div class="office-favorites" id="officeFavoritesRoot" aria-label="我的最愛"></div><aside class="staff-office-weather"><div class="staff-weather-heading"><strong>台中市北區</strong><span>${escapeHtml(dateLabel)}</span></div><div data-office-weather>${officeWeatherMarkup()}</div></aside></div></header>
-      <section class="staff-card staff-people"><div class="staff-section-head"><div><h2>我們的夥伴 <span class="staff-count">${people.length}</span></h2><p>點自己留小紙條，點同事開啟對話</p></div></div>
+      <section class="staff-card staff-people"><div class="staff-section-head">${officeDesignPreview()?`<button class="ghost-btn" type="button" data-office-design>3D 辦公室</button>`:""}<div><h2>我們的夥伴 <span class="staff-count">${people.length}</span></h2><p>點自己留小紙條，點同事開啟對話</p></div></div>
         <div class="staff-people-list">${people.map(staffPersonMarkup).join("")}</div>
       </section>
       <div class="staff-dashboard"><section class="staff-card staff-notice-board"><div class="staff-section-head"><div><h2>內部公告 <span class="staff-count">${announcements.length}</span></h2></div>${adminCan("internalAnnouncements") ? `<button class="staff-create" data-modal="staffAnnouncement">＋ 發布公告</button>` : `<span class="staff-read-label">員工閱覽</span>`}</div>
@@ -10471,6 +10483,7 @@
 
   document.addEventListener("click", async (e) => {
     const target = e.target.closest("button, a");
+    if(target?.hasAttribute('data-office-design')){void openOfficeDesign();return;}
     const quickLoan=e.target.closest('[data-quick-loan]');if(quickLoan){window.HeycarOfficeFeatures.openQuick({api:apiRequest,isRoot:!!state.adminProfile?.is_super_admin,ownId:state.adminProfile?.is_super_admin?'super-admin':state.adminProfile?.id,onLoan:l=>{const old=state.data.vehicle_loans.find(x=>x.id===l.id);if(old)Object.assign(old,l);else state.data.vehicle_loans.unshift(l);render();}});return;}
     const paymentButton=e.target.closest('[data-driver-payment]');if(paymentButton){const p=state.data.payment_notices.find(p=>p.id===paymentButton.dataset.id);if(!p)return;const ctx={api:apiRequest,confirm:showConfirm,prompt:showPrompt,onPayment:n=>{Object.assign(p,n);render();}};try{if(paymentButton.dataset.driverPayment==='report')window.HeycarOfficeFeatures.reportPayment(p,ctx);else{paymentButton.disabled=true;await window.HeycarOfficeFeatures.paymentAction(p,paymentButton.dataset.driverPayment,ctx);}}catch(error){await showAlert(error.message);}finally{paymentButton.disabled=false;}return;}
     if(target?.dataset.maintenanceTab){state.driverMaintenanceTab=target.dataset.maintenanceTab;render();return;}

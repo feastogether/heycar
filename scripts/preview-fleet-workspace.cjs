@@ -337,11 +337,11 @@ async function check() {
 }
 
 const mediaTypes = {
-  ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".webp": "image/webp",
   ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".ico": "image/x-icon"
 };
-const staticFiles = new Set(["/app.js", "/styles.css", "/heycar-ui-enhance.css", "/staff-home.css", "/login.css", "/hiring.css"]);
+const staticFiles = new Set(["/office-3d.html","/app.js", "/styles.css", "/heycar-ui-enhance.css", "/staff-home.css", "/login.css", "/hiring.css"]);
 const port = Number(process.env.FLEET_PREVIEW_PORT || 4183);
 function send(res, value, status = 200) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
