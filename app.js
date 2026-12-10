@@ -135,7 +135,7 @@
       officeOrders:["HeycarOfficeOrders","./assets/office-orders.js?v=20261125-1"],
       vehicleChanges:["HeycarVehicleChanges","./assets/vehicle-changes.js?v=20261124-7"],
       accidents:["HeycarAccidents","./assets/accidents.js?v=20261202-4"],
-      officeFeatures:["HeycarOfficeFeatures","./assets/office-features.js?v=20261206-1"],
+      officeFeatures:["HeycarOfficeFeatures","./assets/office-features.js?v=20261210-parking1"],
       serviceManagement:["HeycarServiceManagement","./assets/service-management.js?v=20261206-1"],
       offboarding:["HeycarOffboarding","./assets/driver-offboarding.js?v=20261201-1"],
       staff:["HeycarStaffManagement","./assets/staff-management.js?v=20261126-1"],
@@ -1785,7 +1785,7 @@
   function shortDriverName() {
     const name = String(state.user?.name || "").trim();
     if (!name) return "";
-    return name.length > 2 ? name.slice(-2) : name;
+    return name;
   }
 
   function cuteCarLoader(title = "資料載入中", subtitle = "正在整理車隊資料", extraClass = "") {
@@ -6110,12 +6110,12 @@
   async function mountOfficeSpacePage(){
     const root=document.getElementById('officeSpacePage');if(!state.admin||state.adminView!=='officeSpace'||!root||officeSpaceHost===root)return;
     disposeOfficeSpace();officeSpaceHost=root;const mountId=officeSpaceMountId,current=()=>officeSpaceHost===root&&root.isConnected&&state.admin&&state.adminView==='officeSpace'&&officeSpaceMountId===mountId;let controller;fitOfficeSpacePage();
-    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261210-space7';document.head.append(link);}
-      const {mount}=await import('./assets/office-3d.mjs?v=20261210-space7');if(!current())return;await ensureAdminWorkspaceData('home');if(!current())return;
+    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261210-parking1';document.head.append(link);}
+      const {mount}=await import('./assets/office-3d.mjs?v=20261210-parking1');if(!current())return;await ensureAdminWorkspaceData('home');if(!current())return;
       const shared=await apiRequest('office_space_load');if(!current())return;
       const people=(state.data.admin_users||[]).filter(p=>p.active!==false).map(p=>({id:p.id,name:p.name,avatar_url:avatarProfiles.find(a=>a.actor_id===p.id&&a.actor_type==='admin')?.avatar_url||p.avatar_url||''})),me=currentAdminChatId();if(!people.some(p=>p.id===me))people.unshift({id:me,name:currentAdminChatName(),avatar_url:avatarProfiles.find(a=>a.actor_id===me&&a.actor_type==='admin')?.avatar_url||state.adminProfile?.avatar_url||(me==='super-admin'?'./assets/heycar-afide-logo.png':'')});
       const sharedPeople=(shared.people||[]).map(p=>({...p,active:true,avatar_url:people.find(x=>x.id===p.id)?.avatar_url||''}));for(const p of people)if(!sharedPeople.some(x=>x.id===p.id))sharedPeople.push(p);
-      controller=await mount(root,{people:sharedPeople,me,sharedLayout:shared.layout,sharedRevision:shared.revision,onSaveShared:payload=>apiRequest('office_space_save',payload),onLoadShared:()=>apiRequest('office_space_load'),announcements:state.data.staff_announcements||[],calendar:state.data.staff_calendar_events||[],shortcuts:Object.entries(adminNavLabels).filter(([key])=>['home','vehicleLoans'].includes(key)||adminCan(key)),onNavigate:key=>document.querySelector('[data-admin-view="'+CSS.escape(key)+'"]')?.click(),onPrinter:adminCan('mailManagement')?openOfficeMail:null,onBoard:adminCan('boardManagement')?()=>document.querySelector('[data-admin-view=boardManagement]')?.click():null,onCalendar:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-calendar')?.scrollIntoView({block:'start',behavior:'smooth'});},onAnnouncements:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-notice-board')?.scrollIntoView({block:'start',behavior:'smooth'});},identity:'admin:'+me,canEdit:shared.can_edit===true,onChat:id=>{void openAdminStaffConversation(id);}});if(!current())controller?.dispose();else{officeSpaceController=controller;fitOfficeSpacePage();}
+      controller=await mount(root,{people:sharedPeople,me,sharedLayout:shared.layout,sharedRevision:shared.revision,onSaveShared:payload=>apiRequest('office_space_save',payload),onLoadShared:()=>apiRequest('office_space_load'),announcements:state.data.staff_announcements||[],calendar:state.data.staff_calendar_events||[],shortcuts:Object.entries(adminNavLabels).filter(([key])=>['home','vehicleLoans'].includes(key)||adminCan(key)),onNavigate:key=>document.querySelector('[data-admin-view="'+CSS.escape(key)+'"]')?.click(),onLoadParking:()=>apiRequest('quick_loan_parking'),onParkingOpen:async(vehicle,refresh)=>{await ensureOptionalLibrary('officeFeatures');if(!current())return;const ownId=state.adminProfile?.is_super_admin?'super-admin':state.adminProfile?.id,loan=(vehicle.loans||[]).find(l=>l.status==='approved'&&!l.actual_return_at&&new Date(l.borrow_at)<=new Date()&&(state.adminProfile?.is_super_admin||l.borrower===ownId));return window.HeycarOfficeFeatures.openQuick({api:apiRequest,isRoot:!!state.adminProfile?.is_super_admin,ownId,initialPlate:vehicle.plate_no,vehicleId:vehicle.id,initialMode:loan?'return':'borrow',onLoan:l=>{const old=(state.data.vehicle_loans||[]).find(x=>x.id===l.id);if(old)Object.assign(old,l);else (state.data.vehicle_loans ||= []).unshift(l);void refresh();},onClose:refresh});},onPrinter:adminCan('mailManagement')?openOfficeMail:null,onBoard:adminCan('boardManagement')?()=>document.querySelector('[data-admin-view=boardManagement]')?.click():null,onCalendar:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-calendar')?.scrollIntoView({block:'start',behavior:'smooth'});},onAnnouncements:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-notice-board')?.scrollIntoView({block:'start',behavior:'smooth'});},identity:'admin:'+me,canEdit:shared.can_edit===true,onChat:id=>{void openAdminStaffConversation(id);}});if(!current())controller?.dispose();else{officeSpaceController=controller;fitOfficeSpacePage();}
     }catch(error){if(!current())return;root.innerHTML='<p class="office-loading">辦公室載入失敗，請點選空間重試。</p>';officeSpaceHost=null;}
   }
   function adminHome() {

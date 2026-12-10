@@ -1513,8 +1513,8 @@ a { text-decoration: none; }
   display: grid;
   place-items: center;
   padding: 18px;
-  background: rgba(248, 250, 252, .72);
-  backdrop-filter: blur(8px);
+  background: #fff;
+  backdrop-filter: none;
   overflow: hidden;
 }
 .boot-loading-wrap {
@@ -7772,3 +7772,8 @@ body {
 .loan-compact-filters .loan-filter-panel{border:0;margin:0;padding-top:4px}
 .loan-list .loan-row .actions{gap:6px;flex-wrap:wrap}
 @media(max-width:600px){.loan-compact-summary>summary span{display:none}.loan-compact-filters .loan-search-row{display:flex;flex-wrap:wrap}.loan-compact-filters .loan-search-row input{min-width:0;flex:1 1 130px}.loan-list .loan-row{min-width:0}.loan-list .loan-row-facts>div{min-width:0}.loan-list .loan-row-facts strong{overflow-wrap:anywhere}}
+
+/* The boot loader previously inherited the dark login backdrop. */
+.login-wrap.boot-loading-wrap{background:#fff!important;background-image:none!important}.cute-car-loader{background:#fff}
+
+.login-wrap.boot-loading-wrap::before,.login-wrap.boot-loading-wrap::after{display:none!important}

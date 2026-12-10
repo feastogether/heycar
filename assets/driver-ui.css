@@ -113,3 +113,26 @@
 .is-driver-session{--driver-font:system-ui,-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif}.is-driver-session .driver-workspace{font-family:var(--driver-font)}.is-driver-session .driver-workspace :is(button,input,textarea,select){font-family:var(--driver-font)}.is-driver-session .topbar .ghost-btn{min-height:42px;border-radius:8px;font:600 13px/1.4 var(--driver-font);box-shadow:none}.is-driver-session .driver-workspace :is(.vi-task-card,.equipment-card){border-radius:12px;box-shadow:none;border:1px solid var(--driver-line);padding:16px}
 
 .is-driver-session .driver-workspace :is(.my-vehicle-card,.message-center-row,.helper-article-card,.feedback-card,.broadcast-item,.reward-card,.calendar-panel){border-radius:12px;border:1px solid var(--driver-line);box-shadow:none;min-width:0;box-sizing:border-box}.is-driver-session .driver-workspace :is(.message-center-row,.feedback-card,.reward-card){padding:16px}.is-driver-session .driver-workspace :is(.my-vehicle-head,.my-vehicle-info,.my-vehicle-schedule,.broadcast-caption){padding:16px}.is-driver-session .driver-workspace .helper-article-card{padding:0}.is-driver-session .driver-workspace .helper-article-card>summary{padding:16px}.is-driver-session .driver-workspace .helper-content{padding:0 16px 16px}
+
+/* Shared driver presentation: full identity, calm equal home tiles and predictable dialogs. */
+.is-driver-session .topbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+.is-driver-session .topbar .brand{min-width:0}.is-driver-session .topbar-driver-name{white-space:normal;overflow-wrap:anywhere;line-height:1.4;font-size:14px;font-weight:650;flex-shrink:1;min-width:0}
+.is-driver-session .topbar .userbox{flex-wrap:nowrap;flex-shrink:0;gap:8px}
+.is-driver-session .dashboard-grid{gap:12px;max-width:1040px;width:100%}
+.is-driver-session .feature-card,.is-driver-session .feature-card.dispatch-feature-card{min-width:0;min-height:100px;grid-column:auto;border:1px solid var(--driver-line);border-radius:12px;box-shadow:0 2px 8px #24344705;background:#fff;gap:12px;padding:16px;transform:none;transition:border-color .15s,background-color .15s}
+.is-driver-session .feature-card:hover{border-color:#ba9c65;background:#fcfaf5;transform:none;box-shadow:none}
+.is-driver-session .feature-card .feature-icon{width:44px;height:44px;min-width:44px;flex:0 0 44px;border-radius:10px;color:#94703c;background:#f7f2e8}
+.is-driver-session .feature-card .feature-icon svg{width:25px;height:25px}
+.is-driver-session .feature-card strong{font-size:16px;font-weight:650;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+.is-driver-session .driver-workspace :is(.section-head,.benefit-panel-head,.vi-panel-head){gap:12px;align-items:center}
+.is-driver-session .driver-workspace :is(.empty-state,.empty,.vi-empty){border-radius:12px;color:#718096;line-height:1.6;font-size:14px}
+.is-driver-session .office-feature-dialog{border-radius:12px;max-height:calc(100dvh - 24px)}
+.is-driver-session .office-feature-dialog :is(button,input,select,textarea){font-family:var(--driver-font);box-sizing:border-box}
+.is-driver-session .office-feature-dialog :is(.primary-btn,.ghost-btn){min-height:42px;border-radius:8px;padding:9px 12px;box-shadow:none;font-size:13px;font-weight:600;touch-action:manipulation}
+.is-driver-session .office-feature-dialog>header{padding:16px;gap:12px}.is-driver-session .office-feature-dialog>header h2{font-size:18px;line-height:1.4;margin:0}
+.is-driver-session .office-feature-dialog>header>button{width:42px;height:42px;min-width:42px;border-radius:8px}
+.is-driver-session .office-feature-dialog .office-feature-body{padding:16px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.is-driver-session :is(.driver-workspace,.modal,.office-feature-dialog) button:disabled{cursor:default;opacity:.6}
+@media(max-width:620px){.is-driver-session .topbar{padding:12px 14px;gap:8px}.is-driver-session .topbar .brand{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}.is-driver-session .topbar .brand>img{height:28px;width:auto;max-width:140px;object-fit:contain;object-position:left}.is-driver-session .topbar .airport-weather{display:none!important}.is-driver-session .topbar-driver-name{font-size:13px;max-width:100%;word-break:normal}.is-driver-session .topbar .userbox{gap:6px}.is-driver-session .topbar .ghost-btn{padding:8px 10px}.is-driver-session .feature-card,.is-driver-session .feature-card.dispatch-feature-card{min-height:94px;padding:12px;gap:9px}.is-driver-session .feature-card .feature-icon{width:36px;height:36px;min-width:36px;flex-basis:36px}.is-driver-session .feature-card strong{font-size:14px}.is-driver-session .dashboard-grid{gap:10px}}
+@media(min-width:1000px){.is-driver-session .dashboard-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.is-driver-session .feature-card{transition:none}}

@@ -1,6 +1,6 @@
 import {officeSpaceActions,createOfficeSpaceHandler}from './office-space.mjs';
 import {navigationKeys}from './office-operations.mjs';
-export const officeFeatureActions=[...officeSpaceActions,'favorites_load','favorites_save','quick_loan_directory','quick_loan_write','payment_notice_save','payment_workflow','payment_receipt_ticket','payment_receipt','payment_receipts'];
+export const officeFeatureActions=[...officeSpaceActions,'favorites_load','favorites_save','quick_loan_directory','quick_loan_parking','quick_loan_write','payment_notice_save','payment_workflow','payment_receipt_ticket','payment_receipt','payment_receipts'];
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
 export function createOfficeFeatureHandler({db,adminCan,driverCan=async()=>true,media=null}){return async(body,session)=>{
  if(officeSpaceActions.includes(body.action))return createOfficeSpaceHandler({db,adminCan})(body,session);
@@ -14,6 +14,14 @@ export function createOfficeFeatureHandler({db,adminCan,driverCan=async()=>true,
    if(!uuid(body.request_id)||!Number.isInteger(body.revision)||!Array.isArray(body.items)||body.items.length>3||new Set(body.items).size!==body.items.length)return fail('最多三個不同的我的最愛');
    for(const k of body.items)if(!navigationKeys.includes(k)||!['home','vehicleLoans'].includes(k)&&!await adminCan(session,k))return fail('只能加入有權限的系統功能',403);
    return {status:200,body:await rpc('office_favorites_save',{p_staff:staff,p_items:body.items,p_revision:body.revision,p_request:body.request_id})};
+  }
+  if(body.action==='quick_loan_parking'){
+   // Validate the active employee with the same authoritative actor as quick borrowing.
+   const directory=await rpc('office_quick_directory',{p_staff:staff,p_digits:'',p_people:null,p_page:1});
+   const result=await db.from('vehicles').select('id,plate_no,brand,model,status,lease_status').eq('status','公務車').order('plate_no').order('id');if(result.error)throw result.error;
+   const vehicles=(result.data||[]).filter(v=>v.lease_status!=='出售');
+   const loans=vehicles.length?await db.from('vehicle_loans').select('id,vehicle_id,requested_by_name,requested_by_admin_id,borrow_at,status,actual_return_at,updated_at,is_quick').in('vehicle_id',vehicles.map(v=>v.id)).neq('status','completed'):{data:[]};if(loans.error)throw loans.error;
+   return {status:200,body:{actor:directory.actor,vehicles:vehicles.map(v=>({...v,loans:(loans.data||[]).filter(l=>l.vehicle_id===v.id).map(l=>({id:l.id,name:l.requested_by_name,borrower:l.requested_by_admin_id||'super-admin',borrow_at:l.borrow_at,status:l.status,actual_return_at:l.actual_return_at,updated_at:l.updated_at,is_quick:l.is_quick}))}))}};
   }
   if(body.action==='quick_loan_directory'){if(!/^[0-9]{0,4}$/.test(body.digits??'')||!Number.isInteger(body.page??1)||(body.page??1)<1||typeof(body.search??'')!=='string'||(body.search||'').length>80)return fail('搜尋格式錯誤');return {status:200,body:await rpc('office_quick_directory',{p_staff:staff,p_digits:body.digits||'',p_people:body.people===false?null:body.search||'',p_page:body.page||1})};}
   if(!uuid(body.request_id)&&!['payment_receipts','payment_receipt_ticket'].includes(body.action))return fail('操作識別碼錯誤');
