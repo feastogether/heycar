@@ -143,9 +143,9 @@
       office:["HeycarOfficeTodos","./assets/office-todos.js?v=20261121-4"],
       payments:["HeycarPayments","./assets/admin-payments.js?v=20261206-1"],
       equipmentTools:["HeycarEquipmentTools","./assets/equipment-tools.js?v=20261210-1"],
-      benefits:["HeycarBenefits","./assets/driver-benefits.js?v=20261210-1"],
+      benefits:["HeycarBenefits","./assets/driver-benefits.js?v=20261210-2"],
       inspections:["HeycarVehicleInspections","./assets/vehicle-inspections.js?v=20261207-1"],
-      reporting:["HeycarDriverReporting","./assets/driver-reporting.js?v=20261126-8"],
+      reporting:["HeycarDriverReporting","./assets/driver-reporting.js?v=20261210-2"],
       archive:["HeycarArchive","./assets/archive-download.js?v=20261120-1"],
       board:["HeycarBoardManagement","./assets/board-management.js?v=20261123-2"],
       excel: ["XLSX", "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"],
@@ -575,7 +575,7 @@
       }
       throw Object.assign(new Error(result.error === "SESSION_EXPIRED" ? "登入已逾時，請重新登入。" : (result.error || "資料服務暫時無法連線，請稍後再試。")),{status:response.status});
     }
-    if((['insert','update','delete'].includes(action)&&['drivers','vehicles','insurance_partners','calendar_events'].includes(payload.table))||['save_vehicle_change','cancel_vehicle_change','complete_driver_onboarding','cancel_service_schedule','complete_vehicle_service_schedule'].includes(action))window.HeycarDriverReporting?.invalidate?.();
+    if((['insert','update','delete'].includes(action)&&['drivers','vehicles','insurance_partners','calendar_events'].includes(payload.table))||['save_vehicle_change','cancel_vehicle_change','save_driver_onboarding','complete_driver_onboarding','cancel_service_schedule','complete_vehicle_service_schedule'].includes(action))window.HeycarDriverReporting?.invalidate?.();
     if((['insert','update','delete'].includes(action)&&['drivers','vehicles'].includes(payload.table))||['save_vehicle_change','cancel_vehicle_change','complete_driver_onboarding'].includes(action)||action==='offboarding_write'&&payload.operation==='close')window.HeycarPayments?.invalidate();
     if((['insert','update','delete'].includes(action)&&['maintenance_notifications','calendar_events'].includes(payload.table))||['save_service_schedule','sync_service_schedule','complete_service_schedule','cancel_service_schedule','admin_complete_maintenance','driver_cancel_maintenance'].includes(action))window.HeycarServiceManagement?.invalidate();
     if(action==='vehicle_loan_action'||action==='quick_loan_write'||['insert','update','delete'].includes(action)&&payload.table==='vehicle_loans'){state.loanPending=undefined;state.loanCountVersion=(state.loanCountVersion||0)+1;}

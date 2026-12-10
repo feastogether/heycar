@@ -152,3 +152,5 @@
 
 - 2026-12-10 安椅可借用品可由equipmentManagement後台指定本人司機（equipment_borrower_assign），item CAS／鎖／request、DB借出時間與admin來源／正式actor必須保留，不造照片、不改舊借用。QR是新的確認免拍照借還模式，原拍照借還SQL不放寬；只有equipmentLoans司機session，按確認才寫、禁止GET或開連結即借還，後端重新驗證同一借用人／最新狀態／loan CAS／request與唯一未還索引。借還來源／DB時間／audit保留，不能信任body.driver_id。QR UUID是識別不是認證；只解碼本站連結，不導向掃到的任意網址。相機僅裝置端辨識，完成／關閉／離頁停止；vendor僅按需載入。每張用品完整歷史用DB30筆分頁，圖片按需，不用全域最新500筆當完整。
 - 車輛租借選單badge只計pending_approval＋return_pending，後端exact head與原權限，沿用現有更新週期、不新增全量輪詢；局部操作失效與版本戳防晚回覆覆蓋。借用中數量仍屬其他既有通知的語意，不能混為一談。
+
+- 2026-12-10上線預配僅唯讀補班表，待上線可顯示預配、跑趟中已有正式配車時正式優先，正規化同車去重；不可用上線進度覆寫車輛driver_history/current_driver_id或司機當日車輛。save_driver_onboarding須失效班表快取，stamp含最小預配欄位且無關notes不觸發；目前上線不自動建立交付檢查，不可宣稱已連動。用品司機格子2/3/4欄、長字與42px操作不超框，保留借用人及原拍照／QR流程。
