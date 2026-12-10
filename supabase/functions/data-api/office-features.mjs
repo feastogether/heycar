@@ -1,7 +1,9 @@
+import {officeSpaceActions,createOfficeSpaceHandler}from './office-space.mjs';
 import {navigationKeys}from './office-operations.mjs';
-export const officeFeatureActions=['favorites_load','favorites_save','quick_loan_directory','quick_loan_write','payment_notice_save','payment_workflow','payment_receipt_ticket','payment_receipt','payment_receipts'];
+export const officeFeatureActions=[...officeSpaceActions,'favorites_load','favorites_save','quick_loan_directory','quick_loan_write','payment_notice_save','payment_workflow','payment_receipt_ticket','payment_receipt','payment_receipts'];
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
 export function createOfficeFeatureHandler({db,adminCan,driverCan=async()=>true,media=null}){return async(body,session)=>{
+ if(officeSpaceActions.includes(body.action))return createOfficeSpaceHandler({db,adminCan})(body,session);
  const fail=(error,status=400)=>({status,body:{error}}),admin=session.session_type==='admin',driver=session.session_type==='driver',staff=admin?(session.is_super_admin?'super-admin':session.admin_user_id):null,driverId=driver?session.driver_id:null;
  if(!officeFeatureActions.includes(body.action))return fail('ACTION_NOT_ALLOWED',403);
  if(body.action.startsWith('favorites')||body.action.startsWith('quick_loan')){if(!admin)return fail('僅內部員工可使用',403);}else if(admin){if(!await adminCan(session,'payments'))return fail('沒有費用管理權限',403);}else if(!driver||!await driverCan(session,'payments'))return fail('沒有費用功能權限',403);
