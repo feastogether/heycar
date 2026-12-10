@@ -26,3 +26,7 @@
 部署前下載正式data-api來源並核對與origin/main一致。私人備份正式98張public表；以同份資料離線演練增量，部署交易內逐表指紋校驗，任何原表改動即回滾。只更新data-api與前端heycar，不部署R2服務。
 
 回退前端可用前一Cloudflare版本；API新增分派與新表可保留，不應回灌舊資料庫。不得刪除已由管理員建立的共用座位資料或audit。
+
+## 正式發布結果
+
+2026-12-10 已發布至 https://heycar.airvan.workers.dev 。前端來源c550987，Cloudflare版本 `8d781389-de16-4893-8e18-448f520019db`；data-api已更新。正式管理員與啟用員工皆成功讀取同一座位表，匿名存取拒絕；兩種身分實際開啟20席WebGL與重新整理按鈕無頁面錯誤，首頁維持延後載入。正式驗證未儲存座位、未發訊息，兩筆臨時驗證Session已精確移除。初始revision 0、audit 0；共享migration已記錄，遠端列印migration未套用。
