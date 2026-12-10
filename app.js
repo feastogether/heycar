@@ -25,7 +25,7 @@
     admin: false,
     adminProfile: null,
     view: "home",
-    adminView: "home",
+    adminView: "officeSpace",
     driverMaintenanceTab:"pending",
     driverStatusFilter: "全部",
     driverDealerFilter: "",
@@ -535,7 +535,7 @@
         state.user = null;
         state.partner = null;
         restoreViewState("admin");
-        state.adminView = initialAdminView || state.adminView || "home";
+        state.adminView = initialAdminView || state.adminView || "officeSpace";
         return;
       }
       if (saved.type === "partner" && saved.user) {
@@ -6060,19 +6060,62 @@
     });
   }
   // Staff office space: lazy loaded, local seating preferences, existing feature permissions.
+  async function openAdminStaffConversation(id){
+    if(!state.admin||!id)return;
+      state.adminChatContactId = id;
+      state.adminChatOpen = true;
+      state.adminChatMobileConversation = true;
+      state.adminChatError = "";
+      render();
+      try { await loadAdminChat(); await markAdminChatRead(); } catch(error) { state.adminChatError = `即時通訊載入失敗：${error.message || error}`; }
+      updateAdminChatDom();
+      if (!window.matchMedia("(max-width: 700px)").matches) document.querySelector('#adminChatForm input')?.focus();
+  }
+  async function openOfficeMail(){
+    if(!state.admin||!adminCan('mailManagement'))return;
+    const existing=document.querySelector('[data-office-mail-dialog]');if(existing){if(!existing.open)existing.showModal();return;}
+    const owner=document.querySelector('#officeSpacePage .office3d-shell');if(!owner)return;
+    const dialog=document.createElement('dialog');dialog.className='o-feature-dialog office-mail-dialog';dialog.dataset.officeMailDialog='';dialog.setAttribute('aria-label','寄信管理');
+    dialog.innerHTML='<header><h2>寄信管理</h2><button type="button" data-office-mail-close aria-label="關閉寄信管理">×</button></header><div class="office-mail-toolbar"><div class="actions"><button type="button" data-office-mail-tab="shipments">寄件紀錄</button><button type="button" data-office-mail-tab="recipients">地址簿</button></div><div class="office-mail-search"><input type="search" data-office-mail-search placeholder="搜尋收件人、地址或寄件內容" aria-label="搜尋寄件資料"><button type="button" data-office-mail-refresh aria-label="重新整理寄件資料">↻</button></div></div><div class="o-feature-body" data-office-mail-rows>正在取得寄件資料…</div><footer><span data-office-mail-count></span><button type="button" data-office-mail-page="-1">上一頁</button><button type="button" data-office-mail-page="1">下一頁</button></footer>';
+    owner.append(dialog);dialog.showModal();let tab='shipments',query='',page=1,busy=false;
+    const done=()=>{dialog.close();dialog.remove();};dialog.addEventListener('cancel',e=>{e.preventDefault();done();});
+    function draw(){
+      if(!dialog.isConnected)return;const key=tab==='shipments'?'mail_shipments':'mail_recipients';
+      const rows=[...(state.data[key]||[])].filter(r=>!query||[mailRecipientName(r),mailFullAddress(r),r.item_title,r.phone].some(v=>String(v||'').toLowerCase().includes(query))).sort((a,b)=>tab==='shipments'?String(b.created_at||'').localeCompare(String(a.created_at||'')):mailRecipientName(a).localeCompare(mailRecipientName(b),'zh-Hant'));
+      const pages=Math.max(1,Math.ceil(rows.length/20));page=Math.max(1,Math.min(page,pages));
+      dialog.querySelector('[data-office-mail-rows]').innerHTML=rows.slice((page-1)*20,page*20).map(r=>'<article class="office-mail-row"><div><strong>'+escapeHtml(mailRecipientName(r))+'</strong><p>'+escapeHtml(r.item_title||'')+'</p><p>'+escapeHtml(mailFullAddress(r))+'</p><small>'+escapeHtml(tab==='shipments'?fmtDateTime(r.created_at):r.phone||'')+'</small></div><div class="actions"><button type="button" data-office-mail-print="label" data-id="'+escapeHtml(r.id)+'">列印標籤</button><button type="button" data-office-mail-print="sticker" data-id="'+escapeHtml(r.id)+'">貼紙列印</button></div></article>').join('')||'<p class="o-feature-empty">沒有符合的寄件資料</p>';
+      dialog.querySelector('[data-office-mail-count]').textContent=rows.length+' 筆 · '+page+' / '+pages;
+      dialog.querySelectorAll('[data-office-mail-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.officeMailTab===tab)));
+      dialog.querySelector('[data-office-mail-page="-1"]').disabled=page<=1;dialog.querySelector('[data-office-mail-page="1"]').disabled=page>=pages;
+    }
+    async function refresh(){const button=dialog.querySelector('[data-office-mail-refresh]');button.disabled=true;try{workspaceReady.delete('mailManagement');await ensureAdminWorkspaceData('mailManagement');draw();}catch(error){if(dialog.isConnected)dialog.querySelector('[data-office-mail-rows]').textContent=error.message||'寄件資料載入失敗';}finally{button.disabled=false;}}
+    dialog.addEventListener('input',e=>{if(!e.target.matches('[data-office-mail-search]'))return;query=e.target.value.trim().toLowerCase();page=1;draw();});
+    dialog.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();
+      if(b.hasAttribute('data-office-mail-close'))return done();
+      if(b.dataset.officeMailTab){tab=b.dataset.officeMailTab;page=1;draw();return;}
+      if(b.dataset.officeMailPage){page+=Number(b.dataset.officeMailPage);draw();return;}
+      if(b.hasAttribute('data-office-mail-refresh'))return refresh();
+      if(!b.dataset.officeMailPrint||busy)return;const item=(state.data[tab==='shipments'?'mail_shipments':'mail_recipients']||[]).find(r=>r.id===b.dataset.id);if(!item)return;
+      busy=true;b.disabled=true;dialog.close();
+      try{const opened=b.dataset.officeMailPrint==='sticker'?printMailSticker(item):printMailLabel(item);if(!opened){dialog.remove();return;}if(dialog.isConnected)dialog.showModal();if(tab==='shipments'&&!item.printed_at)await update('mail_shipments',item.id,{printed_at:now()});draw();}
+      catch(error){dialog.close();await showAlert(error.message||'列印資料無法更新');if(dialog.isConnected)dialog.showModal();}
+      finally{busy=false;b.disabled=false;}
+    });
+    try{await ensureAdminWorkspaceData('mailManagement');draw();}catch(error){if(dialog.isConnected)dialog.querySelector('[data-office-mail-rows]').textContent=error.message||'寄件資料載入失敗';}
+  }
   let officeSpaceController=null,officeSpaceHost=null,officeSpaceMountId=0;
   function fitOfficeSpacePage(){const root=document.getElementById('officeSpacePage');if(root&&state.adminView==='officeSpace')root.style.height=Math.max(260,window.innerHeight-Math.max(0,root.getBoundingClientRect().top))+'px';}
   window.addEventListener('resize',fitOfficeSpacePage);
-  function disposeOfficeSpace(){officeSpaceMountId++;officeSpaceController?.dispose();officeSpaceController=null;officeSpaceHost=null;}
+  function disposeOfficeSpace(){for(const d of document.querySelectorAll('[data-office-mail-dialog]')){d.close();d.remove();}officeSpaceMountId++;officeSpaceController?.dispose();officeSpaceController=null;officeSpaceHost=null;}
   async function mountOfficeSpacePage(){
     const root=document.getElementById('officeSpacePage');if(!state.admin||state.adminView!=='officeSpace'||!root||officeSpaceHost===root)return;
     disposeOfficeSpace();officeSpaceHost=root;const mountId=officeSpaceMountId,current=()=>officeSpaceHost===root&&root.isConnected&&state.admin&&state.adminView==='officeSpace'&&officeSpaceMountId===mountId;let controller;fitOfficeSpacePage();
-    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261210-space4';document.head.append(link);}
-      const {mount}=await import('./assets/office-3d.mjs?v=20261210-space4');if(!current())return;await ensureAdminWorkspaceData('home');if(!current())return;
+    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261210-space5';document.head.append(link);}
+      const {mount}=await import('./assets/office-3d.mjs?v=20261210-space5');if(!current())return;await ensureAdminWorkspaceData('home');if(!current())return;
       const shared=await apiRequest('office_space_load');if(!current())return;
       const people=(state.data.admin_users||[]).filter(p=>p.active!==false).map(p=>({id:p.id,name:p.name,avatar_url:avatarProfiles.find(a=>a.actor_id===p.id&&a.actor_type==='admin')?.avatar_url||p.avatar_url||''})),me=currentAdminChatId();if(!people.some(p=>p.id===me))people.unshift({id:me,name:currentAdminChatName(),avatar_url:avatarProfiles.find(a=>a.actor_id===me&&a.actor_type==='admin')?.avatar_url||state.adminProfile?.avatar_url||(me==='super-admin'?'./assets/heycar-afide-logo.png':'')});
       const sharedPeople=(shared.people||[]).map(p=>({...p,active:true,avatar_url:people.find(x=>x.id===p.id)?.avatar_url||''}));for(const p of people)if(!sharedPeople.some(x=>x.id===p.id))sharedPeople.push(p);
-      controller=await mount(root,{people:sharedPeople,me,sharedLayout:shared.layout,sharedRevision:shared.revision,onSaveShared:payload=>apiRequest('office_space_save',payload),onLoadShared:()=>apiRequest('office_space_load'),announcements:state.data.staff_announcements||[],calendar:state.data.staff_calendar_events||[],shortcuts:Object.entries(adminNavLabels).filter(([key])=>['home','vehicleLoans'].includes(key)||adminCan(key)),onNavigate:key=>document.querySelector('[data-admin-view="'+CSS.escape(key)+'"]')?.click(),onPrinter:adminCan('mailManagement')?()=>{state.mailTab='history';document.querySelector('[data-admin-view=mailManagement]')?.click();}:null,onBoard:adminCan('boardManagement')?()=>document.querySelector('[data-admin-view=boardManagement]')?.click():null,onCalendar:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-calendar')?.scrollIntoView({block:'start',behavior:'smooth'});},onAnnouncements:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-notice-board')?.scrollIntoView({block:'start',behavior:'smooth'});},identity:'admin:'+me,canEdit:shared.can_edit===true,onChat:id=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('[data-open-staff-chat="'+CSS.escape(id)+'"]')?.click();}});if(!current())controller?.dispose();else{officeSpaceController=controller;fitOfficeSpacePage();}
+      controller=await mount(root,{people:sharedPeople,me,sharedLayout:shared.layout,sharedRevision:shared.revision,onSaveShared:payload=>apiRequest('office_space_save',payload),onLoadShared:()=>apiRequest('office_space_load'),announcements:state.data.staff_announcements||[],calendar:state.data.staff_calendar_events||[],shortcuts:Object.entries(adminNavLabels).filter(([key])=>['home','vehicleLoans'].includes(key)||adminCan(key)),onNavigate:key=>document.querySelector('[data-admin-view="'+CSS.escape(key)+'"]')?.click(),onPrinter:adminCan('mailManagement')?openOfficeMail:null,onBoard:adminCan('boardManagement')?()=>document.querySelector('[data-admin-view=boardManagement]')?.click():null,onCalendar:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-calendar')?.scrollIntoView({block:'start',behavior:'smooth'});},onAnnouncements:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-notice-board')?.scrollIntoView({block:'start',behavior:'smooth'});},identity:'admin:'+me,canEdit:shared.can_edit===true,onChat:id=>{void openAdminStaffConversation(id);}});if(!current())controller?.dispose();else{officeSpaceController=controller;fitOfficeSpacePage();}
     }catch(error){if(!current())return;root.innerHTML='<p class="office-loading">辦公室載入失敗，請點選空間重試。</p>';officeSpaceHost=null;}
   }
   function adminHome() {
@@ -10121,7 +10164,7 @@
         saveSession(loginType, state.partner || state.user, result.token, state.adminProfile);
         await loadAll({ homeOnly: !initialAdminView });
         state.view = "home";
-        if (state.admin) state.adminView = initialAdminView || "home";
+        if (state.admin) state.adminView = initialAdminView || "officeSpace";
         applyRequestedDriverView();
         state.loginLoading = false;
         render();
@@ -10821,14 +10864,7 @@
     if (target?.dataset.openStaffChat) {
       if (!state.admin) return;
       if (target.dataset.openStaffChat === currentAdminChatId()) { openStaffNoteEditor(); return; }
-      state.adminChatContactId = target.dataset.openStaffChat;
-      state.adminChatOpen = true;
-      state.adminChatMobileConversation = true;
-      state.adminChatError = "";
-      render();
-      try { await loadAdminChat(); await markAdminChatRead(); } catch(error) { state.adminChatError = `即時通訊載入失敗：${error.message || error}`; }
-      updateAdminChatDom();
-      if (!window.matchMedia("(max-width: 700px)").matches) document.querySelector('#adminChatForm input')?.focus();
+      await openAdminStaffConversation(target.dataset.openStaffChat);
       return;
     }
     if (target?.dataset.action === "bulk-maintenance-notification") {

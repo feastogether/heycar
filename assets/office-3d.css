@@ -47,3 +47,12 @@
 @media(max-width:760px){.office-space-page .o-toolbar{right:12px;max-width:calc(100% - 24px)}}
 
 .office-space-page{min-height:0}
+
+.o-stage .o-seat-label{width:34px;height:34px;min-height:34px;transform:translate(-50%,-50%)}
+.o-stage .o-seat-label small{font-size:11px;font-weight:600;line-height:17px;bottom:-17px;padding:0 5px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#263c3a;background:#fffffff2}
+.o-clock-accessible{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
+
+.office-mail-dialog{width:820px}.office-mail-toolbar{padding:12px 20px;display:grid;gap:10px;border-bottom:1px solid var(--o-line)}.office-mail-search{display:flex;gap:8px}.office-mail-search input{flex:1;min-width:0;height:38px;border:1px solid var(--o-line);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px}.office-mail-dialog .o-feature-body{flex:1}.office-mail-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--o-line)}.office-mail-row>div:first-child{min-width:0}.office-mail-row strong{font-size:14px}.office-mail-row p{margin:3px 0;font-size:12px;overflow-wrap:anywhere}.office-mail-row small{font-size:11px;color:var(--o-muted)}.office-mail-row .actions{display:flex;flex-wrap:nowrap;flex-shrink:0;gap:6px}.office-mail-dialog footer{align-items:center}.office-mail-dialog footer span{margin-right:auto;font-size:12px}
+@media(max-width:560px){.office-mail-toolbar{padding:10px 13px}.office-mail-row{flex-direction:column;align-items:stretch;gap:8px}.office-mail-row .actions button{flex:1}.office-mail-dialog footer{gap:5px}}
+
+.o-stage .o-seat-label{z-index:4}

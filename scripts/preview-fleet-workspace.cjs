@@ -594,7 +594,7 @@ async function request(req, res) {
     if (body.action === "load_maintenance_notifications" && session.session_type === "admin") {
       return send(res, { data: { maintenance_notifications: notifications, maintenance_notification_batches: [] } });
     }
-    const writable = { drivers:reporting.drivers,payment_notices:fixture.payment_notices||=[], calendar_events: fixture.calendar, vehicle_service_records: fixture.baselines, insurance_partners: directory,
+    const writable = { mail_shipments:fixture.mail_shipments||=[],mail_recipients:fixture.mail_recipients||=[],drivers:reporting.drivers,payment_notices:fixture.payment_notices||=[], calendar_events: fixture.calendar, vehicle_service_records: fixture.baselines, insurance_partners: directory,
       maintenance_notifications: notifications, admin_users: staffUsers };
     if (Object.hasOwn(writable, body.table) && ["insert", "update", "delete"].includes(body.action)) {
       if (session.session_type !== "admin") return send(res, { error: "ADMIN_PERMISSION_DENIED" }, 403);
@@ -695,7 +695,7 @@ async function request(req, res) {
       const vehicles = dealer ? fixture.vehicles.filter(item => item.dealer_partner_id === partner.id) : fixture.vehicles;
       const requests = dealer ? insuranceCases.filter(item => item.dealer_partner_id === partner.id).map(sanitizeDealerInsuranceRequest) : insuranceCases;
       const response = {
-        data: { bom_parts:fixture.bom_parts||[],bom_packages:fixture.bom_packages||[],vehicles, drivers: reporting.drivers, insurance_partners: directory, admin_users: staffUsers,staff_announcements:fixture.staff_announcements||[],staff_calendar_events:fixture.staff_calendar_events||[],staff_departments:fixture.staff_departments||[],staff_job_titles:fixture.staff_job_titles||[],vehicle_types:fixture.vehicle_types||[],feedbacks:fixture.feedbacks||[],marquee_messages:fixture.marquee_messages||[],insurance_requests: requests, vehicle_loans: partner ? [] : (fixture.vehicle_loans||[]), key_access_codes: partner ? [] : (fixture.key_access_codes||[]),
+        data: { mail_shipments:fixture.mail_shipments||[],mail_recipients:fixture.mail_recipients||[],bom_parts:fixture.bom_parts||[],bom_packages:fixture.bom_packages||[],vehicles, drivers: reporting.drivers, insurance_partners: directory, admin_users: staffUsers,staff_announcements:fixture.staff_announcements||[],staff_calendar_events:fixture.staff_calendar_events||[],staff_departments:fixture.staff_departments||[],staff_job_titles:fixture.staff_job_titles||[],vehicle_types:fixture.vehicle_types||[],feedbacks:fixture.feedbacks||[],marquee_messages:fixture.marquee_messages||[],insurance_requests: requests, vehicle_loans: partner ? [] : (fixture.vehicle_loans||[]), key_access_codes: partner ? [] : (fixture.key_access_codes||[]),
           calendar_events: partner ? [] : fixture.calendar, vehicle_service_records: partner ? [] : fixture.baselines, maintenance_notifications: partner ? [] : notifications,vehicle_loans:fixture.vehicle_loans||[],key_access_codes:[] },
         ...(partner ? { partner } : { admin_profile: admin }),
       };
