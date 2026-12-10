@@ -889,7 +889,7 @@
     state.error = "";
     if (hasApi && state.apiSession) {
       const session = state.apiSession;
-      const view=options.homeOnly?'home':options.view||state.adminView||'home';
+      const requestedView=options.homeOnly?'home':options.view||state.adminView||'home';const view=requestedView==='officeSpace'?'home':requestedView;
       const scope = state.admin ? (options.homeOnly||view==='home'?'home':'view') : 'all';
       const date=state.admin?state.dispatchAdminDateFilter||today():state.dispatchDateFilter||today();
       const result = await apiRequest("load", { scope,view,dispatch_date:date });
@@ -914,6 +914,7 @@
   }
 
   function ensureAdminWorkspaceData(view=state.adminView||'home') {
+    if(view==='officeSpace')view='home';
     if(!state.admin||!state.apiSession)return Promise.resolve();
     if(workspaceSession!==state.apiSession){workspaceSession=state.apiSession;workspaceReady.clear();workspacePending.clear();}
     if(view==='driverRoster'&&state.adminProfile){workspaceReady.add(view);return ensureOptionalLibrary('reporting').then(()=>undefined);}
@@ -1650,6 +1651,7 @@
   setInterval(()=>{refreshCurrentVehicle();if(state.admin&&assignmentRenderedDay&&assignmentRenderedDay!==today()&&state.adminView==='vehicles'&&!document.querySelector('dialog[open],.modal.is-open'))render();},60000);
   window.addEventListener('focus',refreshCurrentVehicle);document.addEventListener('visibilitychange',refreshCurrentVehicle);
   function render() {
+    if(!state.admin||state.adminView!=='officeSpace')disposeOfficeSpace();
     document.body.classList.toggle("is-driver-session",Boolean(state.user&&!state.admin&&!state.partner));
     assignmentRenderedDay=today();
     if(state.user&&!state.admin&&!state.partner&&state.view==='myVehicle')queueMicrotask(refreshCurrentVehicle);
@@ -1665,7 +1667,7 @@
       renderLogin();
       return;
     }
-    if(state.admin&&hasApi&&!workspaceReady.has(state.adminView||'home')){
+    if(state.admin&&hasApi&&!workspaceReady.has(state.adminView==='officeSpace'?'home':state.adminView||'home')){
       renderBootLoading('正在載入功能資料…');
       if(!workspaceRenderPending)workspaceRenderPending=ensureAdminWorkspaceData(state.adminView||'home').then(()=>{workspaceRenderPending=null;render();}).catch(async error=>{workspaceRenderPending=null;state.adminView='home';if(workspaceReady.has('home'))render();else renderBootLoading('功能資料暫時無法取得，請重新整理');await showAlert(error.message,'載入失敗');});
       return;
@@ -5737,7 +5739,7 @@
       if (!items.length) return "";
       return `<section class="nav-group">
         <div class="nav-group-title"><span>${escapeHtml(department)}</span></div>
-        <div class="nav-group-items">${items.map(([key, text, icon]) => `<button class="nav-btn ${state.adminView === key ? "active" : ""}" data-admin-view="${key}" title="${escapeHtml(state.navigation?.config?.labels?.[key]||adminNavLabels[key]||text)}"><span class="nav-icon">${icon}</span><span class="nav-label">${escapeHtml(state.navigation?.config?.labels?.[key]||adminNavLabels[key]||text)}</span>${adminNavPending(key)?`<b class="nav-unread-badge">${adminNavPending(key)}</b>`:""}</button>`).join("")}</div>
+        <div class="nav-group-items">${items.map(([key, text, icon]) => `${key==='home'?`<button class="nav-btn ${state.adminView==='officeSpace'?'active':''}" type="button" data-office-design data-admin-view="officeSpace" title="空間"><span class="nav-icon" aria-hidden="true">◈</span><span class="nav-label">空間</span></button>`:""}<button class="nav-btn ${state.adminView === key ? "active" : ""}" data-admin-view="${key}" title="${escapeHtml(state.navigation?.config?.labels?.[key]||adminNavLabels[key]||text)}"><span class="nav-icon">${icon}</span><span class="nav-label">${escapeHtml(state.navigation?.config?.labels?.[key]||adminNavLabels[key]||text)}</span>${adminNavPending(key)?`<b class="nav-unread-badge">${adminNavPending(key)}</b>`:""}</button>`).join("")}</div>
       </section>`;
     }).join("");
   }
@@ -6058,18 +6060,20 @@
     });
   }
   // Staff office space: lazy loaded, local seating preferences, existing feature permissions.
-  const officeSpaceEnabled=()=>!!state.admin;
-  async function openOfficeDesign(){
-    if(!state.admin||!officeSpaceEnabled()||document.querySelector('.office3d-dialog'))return;
-    const dialog=document.createElement('dialog');dialog.className='office3d-dialog';dialog.innerHTML='<div id="office3dEmbedded"><p class="office-loading">正在建立辦公室…</p></div>';document.body.append(dialog);dialog.showModal();let controller;
-    const remove=()=>{dialog.close();dialog.remove();};dialog.addEventListener('cancel',e=>{e.preventDefault();if(controller)void controller.close();else remove();});
-    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261210-space1';document.head.append(link);}
-      const {mount}=await import('./assets/office-3d.mjs?v=20261210-space1');if(!dialog.isConnected)return;
-      const shared=await apiRequest('office_space_load');if(!dialog.isConnected)return;
+  let officeSpaceController=null,officeSpaceHost=null,officeSpaceMountId=0;
+  function fitOfficeSpacePage(){const root=document.getElementById('officeSpacePage');if(root&&state.adminView==='officeSpace')root.style.height=Math.max(260,window.innerHeight-Math.max(0,root.getBoundingClientRect().top))+'px';}
+  window.addEventListener('resize',fitOfficeSpacePage);
+  function disposeOfficeSpace(){officeSpaceMountId++;officeSpaceController?.dispose();officeSpaceController=null;officeSpaceHost=null;}
+  async function mountOfficeSpacePage(){
+    const root=document.getElementById('officeSpacePage');if(!state.admin||state.adminView!=='officeSpace'||!root||officeSpaceHost===root)return;
+    disposeOfficeSpace();officeSpaceHost=root;const mountId=officeSpaceMountId,current=()=>officeSpaceHost===root&&root.isConnected&&state.admin&&state.adminView==='officeSpace'&&officeSpaceMountId===mountId;let controller;fitOfficeSpacePage();
+    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261210-space4';document.head.append(link);}
+      const {mount}=await import('./assets/office-3d.mjs?v=20261210-space4');if(!current())return;await ensureAdminWorkspaceData('home');if(!current())return;
+      const shared=await apiRequest('office_space_load');if(!current())return;
       const people=(state.data.admin_users||[]).filter(p=>p.active!==false).map(p=>({id:p.id,name:p.name,avatar_url:avatarProfiles.find(a=>a.actor_id===p.id&&a.actor_type==='admin')?.avatar_url||p.avatar_url||''})),me=currentAdminChatId();if(!people.some(p=>p.id===me))people.unshift({id:me,name:currentAdminChatName(),avatar_url:avatarProfiles.find(a=>a.actor_id===me&&a.actor_type==='admin')?.avatar_url||state.adminProfile?.avatar_url||(me==='super-admin'?'./assets/heycar-afide-logo.png':'')});
       const sharedPeople=(shared.people||[]).map(p=>({...p,active:true,avatar_url:people.find(x=>x.id===p.id)?.avatar_url||''}));for(const p of people)if(!sharedPeople.some(x=>x.id===p.id))sharedPeople.push(p);
-      controller=await mount(dialog.querySelector('#office3dEmbedded'),{people:sharedPeople,me,sharedLayout:shared.layout,sharedRevision:shared.revision,onSaveShared:payload=>apiRequest('office_space_save',payload),onLoadShared:()=>apiRequest('office_space_load'),announcements:state.data.staff_announcements||[],calendar:state.data.staff_calendar_events||[],shortcuts:Object.entries(adminNavLabels).filter(([key])=>['home','vehicleLoans'].includes(key)||adminCan(key)),onNavigate:key=>document.querySelector('[data-admin-view="'+CSS.escape(key)+'"]')?.click(),onPrinter:adminCan('mailManagement')?()=>{state.mailTab='history';document.querySelector('[data-admin-view=mailManagement]')?.click();}:null,onBoard:adminCan('boardManagement')?()=>document.querySelector('[data-admin-view=boardManagement]')?.click():null,onCalendar:()=>document.querySelector('.staff-calendar')?.scrollIntoView({block:'start',behavior:'smooth'}),onAnnouncements:()=>document.querySelector('.staff-notice-board')?.scrollIntoView({block:'start',behavior:'smooth'}),identity:'admin:'+me,canEdit:shared.can_edit===true,onClose:remove,onChat:id=>{controller?.dispose();remove();document.querySelector('[data-open-staff-chat="'+CSS.escape(id)+'"]')?.click();}});if(!dialog.isConnected)controller?.dispose();
-    }catch(error){remove();await showAlert('辦公室預覽載入失敗，請重試。');}
+      controller=await mount(root,{people:sharedPeople,me,sharedLayout:shared.layout,sharedRevision:shared.revision,onSaveShared:payload=>apiRequest('office_space_save',payload),onLoadShared:()=>apiRequest('office_space_load'),announcements:state.data.staff_announcements||[],calendar:state.data.staff_calendar_events||[],shortcuts:Object.entries(adminNavLabels).filter(([key])=>['home','vehicleLoans'].includes(key)||adminCan(key)),onNavigate:key=>document.querySelector('[data-admin-view="'+CSS.escape(key)+'"]')?.click(),onPrinter:adminCan('mailManagement')?()=>{state.mailTab='history';document.querySelector('[data-admin-view=mailManagement]')?.click();}:null,onBoard:adminCan('boardManagement')?()=>document.querySelector('[data-admin-view=boardManagement]')?.click():null,onCalendar:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-calendar')?.scrollIntoView({block:'start',behavior:'smooth'});},onAnnouncements:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-notice-board')?.scrollIntoView({block:'start',behavior:'smooth'});},identity:'admin:'+me,canEdit:shared.can_edit===true,onChat:id=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('[data-open-staff-chat="'+CSS.escape(id)+'"]')?.click();}});if(!current())controller?.dispose();else{officeSpaceController=controller;fitOfficeSpacePage();}
+    }catch(error){if(!current())return;root.innerHTML='<p class="office-loading">辦公室載入失敗，請點選空間重試。</p>';officeSpaceHost=null;}
   }
   function adminHome() {
     const announcements = [...(state.data.staff_announcements || [])].sort((a, b) => Number(b.pinned) - Number(a.pinned) || String(b.created_at).localeCompare(String(a.created_at)));
@@ -6080,7 +6084,7 @@
     people.sort((a,b) => Number(b.id === me) - Number(a.id === me));
     const dateLabel = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "long", day: "numeric", weekday: "long" }).format(new Date());
     return `<div class="staff-home">
-      <header class="staff-welcome"><div><div class="staff-section-head"><h1>HEYCAR · 員工辦公室</h1>${officeSpaceEnabled()?`<button class="ghost-btn" type="button" data-office-design aria-label="開啟 3D 辦公室">空間</button>`:""}</div><p>公司消息、團隊行程與同事聯繫，都在這裡。</p></div><div class="staff-welcome-widgets"><div class="office-favorites" id="officeFavoritesRoot" aria-label="我的最愛"></div><aside class="staff-office-weather"><div class="staff-weather-heading"><strong>台中市北區</strong><span>${escapeHtml(dateLabel)}</span></div><div data-office-weather>${officeWeatherMarkup()}</div></aside></div></header>
+      <header class="staff-welcome"><div><div class="staff-section-head"><h1>HEYCAR · 員工辦公室</h1></div><p>公司消息、團隊行程與同事聯繫，都在這裡。</p></div><div class="staff-welcome-widgets"><div class="office-favorites" id="officeFavoritesRoot" aria-label="我的最愛"></div><aside class="staff-office-weather"><div class="staff-weather-heading"><strong>台中市北區</strong><span>${escapeHtml(dateLabel)}</span></div><div data-office-weather>${officeWeatherMarkup()}</div></aside></div></header>
       <section class="staff-card staff-people"><div class="staff-section-head"><div><h2>我們的夥伴 <span class="staff-count">${people.length}</span></h2><p>點自己留小紙條，點同事開啟對話</p></div></div>
         <div class="staff-people-list">${people.map(staffPersonMarkup).join("")}</div>
       </section>
@@ -6298,9 +6302,10 @@
       nav.splice(marqueeIndex >= 0 ? marqueeIndex + 1 : nav.length, 0, ["loginSlogans", "\u6a19\u8a9e\u7ba1\u7406", "\u270d", "loginSlogans"]);
     }
     const canOpenPolicies = !desktopMode && state.adminView === "fleetPolicies" && adminCan("fleetOperations");
-    if (!canOpenPolicies && !nav.some(([key]) => key === state.adminView)) state.adminView = nav[0]?.[0] || "home";
+    if (!canOpenPolicies && state.adminView!=='officeSpace' && !nav.some(([key]) => key === state.adminView)) state.adminView = nav[0]?.[0] || "home";
     const body = {
       mealOrdering:()=>'<section id="officeOrdersRoot"></section>',navigationManagement:()=>'<section id="officeOrdersRoot"></section>',
+      officeSpace:()=>'<section id="officeSpacePage" class="office-space-page"><p class="office-loading">正在建立辦公室…</p></section>',
       home: adminHome,
       adminUsers,
       loginHistory: adminLoginHistory,
@@ -6356,9 +6361,10 @@
             <button class="nav-btn logout-nav-btn" data-action="logout" title="登出"><span class="nav-icon">↩</span><span class="nav-label">登出</span></button>
           </div>
         </aside>
-        <section class="admin-workspace ${state.adminView==="driverRoster"?"is-roster-workspace":""}">${body}</section>
+        <section class="admin-workspace ${state.adminView==='officeSpace'?'is-office-space-workspace':''} ${state.adminView==="driverRoster"?"is-roster-workspace":""}">${body}</section>
       </div>
     `);
+    if(state.adminView==='officeSpace'){if(officeSpaceHost)document.getElementById('officeSpacePage')?.replaceWith(officeSpaceHost);fitOfficeSpacePage();void mountOfficeSpacePage();}
     const sidebar = document.querySelector(".side-nav"), sidebarOuter = document.querySelector(".admin-sidebar");
     if (sidebar) sidebar.scrollTop = sidebarScroll;
     if (sidebarOuter) sidebarOuter.scrollTop = sidebarOuterScroll;
@@ -10485,8 +10491,7 @@
 
   document.addEventListener("click", async (e) => {
     const target = e.target.closest("button, a");
-    if(target?.hasAttribute('data-office-design')){void openOfficeDesign();return;}
-    const quickLoan=e.target.closest('[data-quick-loan]');if(quickLoan){window.HeycarOfficeFeatures.openQuick({api:apiRequest,isRoot:!!state.adminProfile?.is_super_admin,ownId:state.adminProfile?.is_super_admin?'super-admin':state.adminProfile?.id,onLoan:l=>{const old=state.data.vehicle_loans.find(x=>x.id===l.id);if(old)Object.assign(old,l);else state.data.vehicle_loans.unshift(l);render();}});return;}
+        const quickLoan=e.target.closest('[data-quick-loan]');if(quickLoan){window.HeycarOfficeFeatures.openQuick({api:apiRequest,isRoot:!!state.adminProfile?.is_super_admin,ownId:state.adminProfile?.is_super_admin?'super-admin':state.adminProfile?.id,onLoan:l=>{const old=state.data.vehicle_loans.find(x=>x.id===l.id);if(old)Object.assign(old,l);else state.data.vehicle_loans.unshift(l);render();}});return;}
     const paymentButton=e.target.closest('[data-driver-payment]');if(paymentButton){const p=state.data.payment_notices.find(p=>p.id===paymentButton.dataset.id);if(!p)return;const ctx={api:apiRequest,confirm:showConfirm,prompt:showPrompt,onPayment:n=>{Object.assign(p,n);render();}};try{if(paymentButton.dataset.driverPayment==='report')window.HeycarOfficeFeatures.reportPayment(p,ctx);else{paymentButton.disabled=true;await window.HeycarOfficeFeatures.paymentAction(p,paymentButton.dataset.driverPayment,ctx);}}catch(error){await showAlert(error.message);}finally{paymentButton.disabled=false;}return;}
     if(target?.dataset.maintenanceTab){state.driverMaintenanceTab=target.dataset.maintenanceTab;render();return;}
     if (target?.dataset.flightFollow || target?.dataset.flightUnfollow) {
@@ -11254,6 +11259,7 @@
       render();
     }
     if (target.dataset.adminView) {
+      if(state.adminView==='officeSpace'&&officeSpaceController?.hasUnsavedChanges()){if(!await officeSpaceController.close())return;disposeOfficeSpace();}
       const navigation=++adminNavigation;
       if (!["home", "driverReporting", "driverRoster", "vehicleInspections", "heyPoints", "equipmentManagement", "boardManagement"].includes(target.dataset.adminView)) {
         try { await withAppLoading("正在載入功能資料", ()=>ensureAdminWorkspaceData(target.dataset.adminView)); }
@@ -11261,8 +11267,9 @@
       }
       if(navigation!==adminNavigation)return;
       state.adminView = target.dataset.adminView;
+      if(state.adminView==='officeSpace')window.scrollTo(0,0);
       if (state.adminView === "dispatchCenter") resetDispatchFilters();
-      if (window.matchMedia("(max-width: 1199px)").matches) {
+      if (state.adminView!=="officeSpace" && window.matchMedia("(max-width: 1199px)").matches) {
         state.adminCollapsed = true;
         localStorage.setItem("afide-admin-collapsed", "true");
       }
