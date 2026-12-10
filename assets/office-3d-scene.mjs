@@ -39,7 +39,7 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],o
  // Low cabinets on the left, with metal handles and binders.
  for(let i=1;i<5;i++){const z=-4.8+i*2;box(scene,.65,.85,1.65,-5.62,.43,z,paper);box(scene,.73,.06,1.72,-5.62,.9,z,white);for(const dz of [-.4,.4]){box(scene,.03,.7,.74,-5.275,.45,z+dz,white);box(scene,.04,.035,.25,-5.25,.61,z+dz,steel);}if(i%2===0)for(let b=0;b<5;b++)box(scene,.25,.3,.05,-5.6,1.08,z-.5+b*.09,[steel,green,gold][b%3]);}
  // Replace the C01-side cabinet with a full-size office multifunction copier.
- const copier=new T.Group();copier.position.set(-5.45,0,-4.8);copier.rotation.y=Math.PI/2;scene.add(copier);
+ const copier=new T.Group();copier.position.set(-5.45,0,-4.8);copier.rotation.y=0;scene.add(copier);
  const copierBody=rounded(copier,.82,.87,.94,0,.51,0,white,.035);copierBody.userData.feature='printer';pickables.push(copierBody);rounded(copier,.77,.13,.91,0,1.01,0,dark,.02);
  rounded(copier,.79,.065,.88,0,1.10,-.02,white,.015);rounded(copier,.51,.1,.58,-.07,1.18,-.10,white,.02);box(copier,.35,.018,.3,-.07,1.24,-.1,dark);
  for(let i=0;i<3;i++){const y=.23+i*.22;rounded(copier,.76,.2,.028,0,y,.484,paper,.01);rounded(copier,.27,.025,.025,0,y+.045,.507,steel,.007);}

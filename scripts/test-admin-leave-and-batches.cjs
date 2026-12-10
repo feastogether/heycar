@@ -7,7 +7,7 @@ async function main(){
  const reports=reporting(directory,drivers),photos=inspection({vehicles:[{id:vehicle,plate_no:'TEST-001',current_driver_id:driver}],drivers,directory,port:4996,filesPath:folder});
  try{
   const now=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date()),month=now.slice(0,7),date=n=>month+'-'+String(n).padStart(2,'0');
-  const report=(action,body={},session=admin)=>reports.handle({action,...body},session);
+  const report=(action,body={},session=admin)=>reports.handle({action,dealer_id:dealer,...body},session);
   const config={is_open:true,opens_on:now,closes_on:now,allowed_days:4,blocked_dates:[date(9)],range_rules:[{start_on:date(1),end_on:date(10),max_days:1}]};
   let result=await report('save_driver_reporting_month',{month,revision:0,config});assert.equal(result.status,200);let policy=result.body.data;
   result=await report('submit_driver_reporting',{month,revision:policy.revision,dates:[date(1)],confirmed:true},person);let saved=result.body.data;assert.equal(result.status,200);

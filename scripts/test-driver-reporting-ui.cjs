@@ -17,7 +17,7 @@ async function run(){
     await admin.goto(base+'/?review=admin');
     await admin.locator('.admin-topbar [data-action="toggle-admin-sidebar"]').click();
     await admin.locator('[data-admin-view="driverReporting"]').click();
-    await admin.locator('[data-dr-settings]').waitFor();
+    await admin.locator('[data-dr-config-dealer]').waitFor();await admin.locator('[data-dr-config-dealer]').selectOption({label:'亞菲得股份有限公司'});await admin.locator('[data-dr-settings]').waitFor();
     await admin.locator('[name="is_open"]').check();
     await admin.locator('[data-dr-block]').nth(8).click();
     await admin.locator('[data-dr-settings] [type="submit"]').click();
@@ -95,7 +95,7 @@ async function run(){
     await admin.screenshot({path:path.join(root,'.fleet-preview/reporting-admin-calendar-mobile.png')});
     await admin.locator('.dr-edit-dialog [type=submit]').click();await admin.locator('[data-dialog-confirm]').click();
     await admin.locator('.dr-edit-dialog').waitFor({state:'detached'});
-    assert.equal(await admin.locator('.dr-table .dr-date-chips .approved').count(),6,'reviewed report is editable without leave constraints');
+    await admin.waitForFunction(()=>document.querySelectorAll('.dr-table .dr-date-chips .approved').length===6);assert.equal(await admin.locator('.dr-table .dr-date-chips .approved').count(),6,'reviewed report is editable without leave constraints');
     await driver.locator('[data-dr="refresh"]').click();await driver.getByText('後台已調整',{exact:false}).waitFor();
     assert.equal(await driver.locator('.dr-day.approved').count(),6,'driver sees the revised approved dates');
     const other=await driverContext.newPage();await other.goto(base+'/?review=otherdriver');
@@ -121,7 +121,7 @@ async function run(){
       await admin.locator('.dr-stats').waitFor();
       assert.equal(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'admin viewport '+width);
       const controls=await admin.locator('.dr-admin-toolbar button,.dr-admin-toolbar input').evaluateAll(nodes=>nodes.map(node=>({top:node.getBoundingClientRect().top,height:node.getBoundingClientRect().height})));
-      assert.equal(controls.length,4);
+      assert.equal(controls.length,5);
       assert(Math.max(...controls.map(node=>node.top))-Math.min(...controls.map(node=>node.top))<2,'admin month controls align at '+width);
       assert(Math.max(...controls.map(node=>node.height))-Math.min(...controls.map(node=>node.height))<2,'admin controls have consistent height at '+width);
       if(width===390)await admin.screenshot({path:path.join(root,'.fleet-preview/reporting-admin-toolbar-mobile.png')});

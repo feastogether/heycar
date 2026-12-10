@@ -1,26 +1,17 @@
 // Isolated synthetic UI fixture. Never connects to a remote database or requires legacy exports.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
-const {makeDatabase,ids}=require('./test-driver-reporting.cjs');
-const {createDriverReportingHandler,reportingActions}=require('../supabase/functions/data-api/driver-reporting.mjs');
+const {ids}=require('./test-driver-reporting.cjs');
+const {reportingActions}=require('../supabase/functions/data-api/driver-reporting.mjs');
+const createReportingDatabase=require('./preview-reporting-db.cjs');
 const root=path.resolve(__dirname,'..'),port=Number(process.env.FLEET_PREVIEW_PORT||4191);
 const admin={id:'super-admin',name:'報班測試',is_super_admin:true,permissions:{all:true}};
 const dealers=[{id:ids.dealer,name:'亞菲得股份有限公司',partner_type:'dealer',active:true,frontend_permissions:{}},{id:ids.other,name:'其他車商',partner_type:'dealer',active:true,frontend_permissions:{}}];
 const drivers=[{id:ids.driver,name:'測試司機一',dealer_partner_id:ids.dealer},{id:ids.second,name:'測試司機二',dealer_partner_id:ids.dealer},{id:ids.third,name:'未開放司機',dealer_partner_id:ids.other}];
 drivers.forEach(row=>row.driver_status='待上線');
 const sessions={'preview-admin':{session_type:'admin',is_super_admin:true},'preview-driver':{session_type:'driver',driver_id:ids.driver},'preview-driver2':{session_type:'driver',driver_id:ids.second},'preview-otherdriver':{session_type:'driver',driver_id:ids.third}};
-const signatures={driver_roster_shift_save:["date","uuid","text","integer","jsonb"],driver_reporting_admin_set:["date","uuid","date[]","bigint","text","jsonb"],driver_roster_stamp:["date"],driver_roster_load:["date"],driver_roster_save:["uuid","date","text","integer","jsonb"],driver_reporting_admin_edit:['uuid','date[]','bigint','text','jsonb'],driver_reporting_load:['date','uuid'],driver_reporting_save_month:['date','jsonb','bigint','jsonb'],driver_reporting_submit:['date','uuid','date[]','bigint'],driver_reporting_review:['uuid','text','text','bigint','jsonb']};
 function send(res,body,status=200){res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(body));}
 async function main(){
- const db=await makeDatabase();
- await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261118010000_reporting_admin_calendar_edit.sql'),'utf8'));
- await db.exec('create table calendar_events(id uuid primary key,driver_id uuid,event_date date,event_type text,plate_no text,completed_at timestamptz)');
- const roster=fs.readFileSync(path.join(root,'supabase/migrations/20261123010000_roster_chat_updates.sql'),'utf8');await db.exec(roster.slice(roster.indexOf('create table public.driver_roster_notes')));
- await db.exec("create table vehicles(id uuid primary key,plate_no text,current_driver_id uuid,assigned_driver_names text,driver_history jsonb default '[]');alter table calendar_events add column vendor text;alter table calendar_events add column event_time text;");await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261123030000_roster_workspace.sql'),'utf8'));
- const handle=createDriverReportingHandler({adminCan:async session=>session.is_super_admin,db:{from:()=>({select(){return this;},in(key,ids){return Promise.resolve({data:drivers.filter(row=>ids.includes(row.id)).map(row=>({id:row.id,region:row.region||''}))});}}),rpc:async(name,args)=>{
-  try{const types=signatures[name];const values=Object.values(args).map((value,index)=>types[index]==='jsonb'?JSON.stringify(value):value);
-   const result=(await db.query(`select public.${name}(${types.map((type,index)=>`$${index+1}::${type}`).join(',')}) as result`,values)).rows[0].result;return {data:result};
-  }catch(error){return {error:{code:error.code,message:error.message}};}
- }}});
+ const db=createReportingDatabase(dealers,drivers),handle=db.handle;await db.query('select 1');
  async function request(req,res){
   const url=new URL(req.url,'http://127.0.0.1:'+port);
   if(req.headers.origin&&req.headers.origin!==url.origin)return send(res,{},403);

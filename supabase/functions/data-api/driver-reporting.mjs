@@ -12,6 +12,7 @@ export function createDriverReportingHandler({ db, adminCan }) {
     if (!driver && body.action === 'submit_driver_reporting') return fail('請由司機本人送出報班',403);
     const month = String(body.month || '');
     if (!['review_driver_reporting','admin_edit_driver_reporting','save_driver_roster_note','save_driver_roster_profile'].includes(body.action) && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return fail('請選擇有效月份');
+    if(!driver&&body.dealer_id!==undefined&&body.dealer_id!==''&&!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.dealer_id))return fail('請選擇有效車商');
     const actor = { role: 'admin', id: session.admin_user_id || 'super-admin', name: session.admin_name || '最高管理員' };
     let rpc, args;
     if(body.action==='save_driver_roster_profile'){
@@ -27,12 +28,13 @@ export function createDriverReportingHandler({ db, adminCan }) {
     }else if (body.action === 'load_driver_reporting') {
       rpc = 'driver_reporting_load'; args = { p_month: month + '-01', p_driver: driver ? session.driver_id : null };
     } else if (body.action === 'save_driver_reporting_month') {
+      if(!body.dealer_id)return fail('請先選擇要設定的車商；若未看到選單請重新整理頁面');
       const c = body.config || {};
       if (typeof c.is_open !== 'boolean' || !Number.isInteger(c.allowed_days) || c.allowed_days < 0 || c.allowed_days > 31 ||
           !Array.isArray(c.blocked_dates) || !Number.isInteger(body.revision) || body.revision < 0) return fail('月份設定格式錯誤');
       if(c.range_rules!==undefined&&(!Array.isArray(c.range_rules)||c.range_rules.length>20))return fail('條件限休最多設定20組');
-      rpc = 'driver_reporting_save_month';
-      args = { p_month: month + '-01', p_config: { is_open: c.is_open, opens_on: c.opens_on, closes_on: c.closes_on,
+      rpc = 'driver_reporting_save_dealer_month';
+      args = { p_month: month + '-01', p_dealer:body.dealer_id,p_config: { is_open: c.is_open, opens_on: c.opens_on, closes_on: c.closes_on,
         allowed_days: c.allowed_days, blocked_dates: c.blocked_dates, ...(c.range_rules===undefined?{}:{range_rules:c.range_rules}) }, p_revision: body.revision, p_actor: actor };
     } else if (body.action === 'submit_driver_reporting') {
       if (!session.driver_id) return fail('SESSION_EXPIRED',401);
@@ -58,7 +60,7 @@ export function createDriverReportingHandler({ db, adminCan }) {
       if (['42883','42P01','PGRST202'].includes(error.code)) return fail('司機報班尚未完成資料庫安裝，請先套用本機 migration',503);
       return fail(error.message || '報班處理失敗，請重新整理', error.code === 'P0001' ? 409 : 400);
     }
-    if(body.action==='load_driver_reporting'&&!driver){const roster=await db.rpc('driver_roster_details',{p_month:month+'-01'});if(roster.error)return fail(roster.error.message,503);data.roster=roster.data;const regionRows=data.rows?.length?await db.from('drivers').select('id,region').in('id',data.rows.map(row=>row.driver_id)):{data:[]};if(regionRows.error)return fail('暫時無法讀取司機區域，請重新整理',503);const regions=new Map(regionRows.data.map(row=>[row.id,row.region]));data.rows=(data.rows||[]).map(row=>({...row,region:regions.get(row.driver_id)||'',plates:[...new Set((roster.data.vehicles||[]).filter(v=>v.driver_id===row.driver_id).map(v=>v.plate_no))]}));}
+    if(body.action==='load_driver_reporting'&&!driver){data.config=(data.dealer_configs||[]).find(c=>c.dealer_id===body.dealer_id)||null;data.config_dealer_id=body.dealer_id||null;const roster=await db.rpc('driver_roster_details',{p_month:month+'-01'});if(roster.error)return fail(roster.error.message,503);data.roster=roster.data;const regionRows=data.rows?.length?await db.from('drivers').select('id,region').in('id',data.rows.map(row=>row.driver_id)):{data:[]};if(regionRows.error)return fail('暫時無法讀取司機區域，請重新整理',503);const regions=new Map(regionRows.data.map(row=>[row.id,row.region]));data.rows=(data.rows||[]).map(row=>({...row,region:regions.get(row.driver_id)||'',plates:[...new Set((roster.data.vehicles||[]).filter(v=>v.driver_id===row.driver_id).map(v=>v.plate_no))]}));}
     return { body: { data }, status: 200 };
   };
 }

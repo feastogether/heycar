@@ -5,7 +5,7 @@ async function main(){
  const dealer=randomUUID(),other=randomUUID(),drivers=[1,2].map(n=>({id:randomUUID(),name:'測試司機'+n,dealer_partner_id:dealer,driver_status:'跑趟中'}));
  const preview=createPreview([{id:dealer,name:'亞菲得股份有限公司',partner_type:'dealer',active:true},{id:other,name:'其他車商',partner_type:'dealer',active:true}],drivers);
  const admin={session_type:'admin',is_super_admin:true},driver={session_type:'driver',driver_id:drivers[0].id};
- const call=(action,body={},session=admin)=>preview.handle({action,...body},session);
+ const call=(action,body={},session=admin)=>preview.handle({action,dealer_id:dealer,...body},session);
  try{
   const month=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit'}).format(new Date());
   let data=(await call('load_driver_reporting',{month})).body.data;

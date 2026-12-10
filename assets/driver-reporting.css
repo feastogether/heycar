@@ -88,3 +88,11 @@
 .driver-reporting [data-dr-dealer]{min-width:0;max-width:220px;width:100%;font-size:13px}
 .dr-roster-toolbar .roster-filter-label:has([data-dr-dealer]){min-width:0;max-width:260px}
 @media(max-width:650px){.driver-reporting .dr-admin-toolbar:has(.dr-dealer-settings){grid-template-columns:minmax(0,1fr) 40px 40px}.driver-reporting .dr-admin-toolbar .dr-refresh>span:last-child{display:none}.driver-reporting .dr-admin-toolbar .dr-refresh{width:40px;padding:0}.driver-reporting [data-dr-dealer]{max-width:180px}.dr-roster-toolbar .roster-filter-label:has([data-dr-dealer]){max-width:100%;flex:1 1 180px}}
+
+/* Scope settings to one dealer; retain one row per driver while long leave lists wrap. */
+.dr-config-pick{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.dr-config-company{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;margin-bottom:10px}.dr-config-company select{width:auto;min-width:200px;max-width:100%}.dr-config-pick .dr-config-company{margin:0}
+.dr-report-list{table-layout:fixed;min-width:1200px!important;max-width:none!important}.dr-report-list :is(td,th){box-sizing:border-box}.dr-report-list thead th:nth-child(1){width:300px}.dr-report-list thead th:nth-child(2){width:auto}.dr-report-list thead th:nth-child(3){width:124px}.dr-report-list thead th:nth-child(4){width:130px}.dr-report-list thead th:nth-child(5){width:320px}
+.dr-report-list td:nth-child(2){white-space:normal;overflow-wrap:anywhere;min-width:0!important}.dr-report-list .dr-date-chips{display:flex;flex-wrap:wrap!important;gap:4px;min-width:0;max-width:100%;white-space:normal}.dr-report-list .dr-date-chips>span{flex:0 0 auto;max-width:100%;white-space:nowrap;box-sizing:border-box}
+@media(max-width:560px){.dr-config-company{align-items:flex-start;flex-direction:column}.dr-config-company select{min-width:0;width:100%}.dr-config-pick{align-items:stretch}.dr-config-pick .dr-config-company{flex:1 1 100%}}
+
+.dr-report-list .dr-days-total small{display:block!important;margin:4px 0 0!important;font-size:11px;white-space:normal;overflow-wrap:anywhere}
