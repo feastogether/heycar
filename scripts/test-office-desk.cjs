@@ -4,12 +4,12 @@ const createPreview=require('./preview-office-features-db.cjs');
 
 (async()=>{
  const {initialSeats}=await import('../assets/office-3d.mjs');
- const {deskDay,plantHealth}=await import('../assets/office-desk.mjs');
+ const {deskDay,plantHealth,fishHealth}=await import('../assets/office-desk.mjs');
  const {fitsDesk,resolveDeskLayout}=await import('../assets/office-desk-layout.mjs');
- assert.equal(fitsDesk('A','plant',{x:.45,z:.31},{}),false,'old position overlaps fixed mouse');
+ assert.equal(fitsDesk('A','plant',{x:.36,z:.18},resolveDeskLayout('A',{})),false,'occupied desk space cannot be reused');
  for(const zone of ['A','E','F']){
   const resolved=resolveDeskLayout(zone,{toy:'robot',plant:'monstera',fish:'betta'});
-  assert.deepEqual(Object.keys(resolved),['toy','plant','fish']);
+  for(const kind of ['toy','plant','fish',zone==='F'?'laptop':'phone'])assert(resolved[kind]);
   for(const [kind,point] of Object.entries(resolved))assert(fitsDesk(zone,kind,point,resolved));
  }
 
@@ -71,7 +71,7 @@ const createPreview=require('./preview-office-features-db.cjs');
   decor=ok(await action(member,{revision:8,operation:'feed'})).decoration;
   assert.equal(decor.fed_on,deskDay());
   assert.equal(ok(await action(member,{revision:9,operation:'feed'})).decoration.revision,9);
-  const positions={fish:{x:-.635,z:-.34}};
+  const positions={fish:{x:-.635,z:-.34},lamp:{x:.59,z:.09},keyboard:{x:-.04,z:.19}};
   assert.equal((await action(member,{revision:9,operation:'placement',positions:{fish:{x:12,z:0}}})).status,400);
   assert.equal((await action(member,{revision:9,operation:'placement',positions:{unknown:{x:0,z:0}}})).status,400);
   assert.equal((await action(root,{revision:9,operation:'placement',positions})).status,403);
@@ -83,6 +83,14 @@ const createPreview=require('./preview-office-features-db.cjs');
   assert.deepEqual(ok(await read(root)).decorations,[decor]);
 
 
+  assert.equal(fishHealth('goldfish',null,'2026-12-10','2026-12-12'),'dead');
+  assert.equal(fishHealth('goldfish',null,'2026-12-10','2026-12-11'),'hungry');
+  await helper.db.query("update office_desk_decorations set fed_on=null,fish_since=(clock_timestamp() at time zone 'Asia/Taipei')::date-2 where owner_id=$1",[staff.id]);
+  assert.equal((await action(member,{revision:10,operation:'feed'})).status,400);
+  decor=ok(await action(member,{revision:10,operation:'restock'})).decoration;
+  assert.equal(decor.fish_since,deskDay());
+  assert.equal(decor.fed_on,null);
+  assert.deepEqual(decor.positions,positions);
   const after=ok(await read(root));
   assert.deepEqual(after.layout,baseline.layout);
   assert.equal(after.revision,baseline.revision);

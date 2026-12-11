@@ -144,7 +144,7 @@
       office:["HeycarOfficeTodos","./assets/office-todos.js?v=20261121-4"],
       payments:["HeycarPayments","./assets/admin-payments.js?v=20261206-1"],
       equipmentTools:["HeycarEquipmentTools","./assets/equipment-tools.js?v=20261210-1"],
-      benefits:["HeycarBenefits","./assets/driver-benefits.js?v=20261210-2"],
+      benefits:["HeycarBenefits","./assets/driver-benefits.js?v=20261211-office-road1"],
       inspections:["HeycarVehicleInspections","./assets/vehicle-inspections.js?v=20261207-1"],
       reporting:["HeycarDriverReporting","./assets/driver-reporting.js?v=20261210-reporting1"],
       archive:["HeycarArchive","./assets/archive-download.js?v=20261120-1"],
@@ -515,7 +515,10 @@
     if (weatherTicker) return;
     weatherTicker = setInterval(() => {
       if (!document.getElementById("airportWeather")) return;
-      state.weatherAirportIndex = (state.weatherAirportIndex + 1) % weatherAirports.length;
+      for(let step=1;step<=weatherAirports.length;step++){
+        const index=(state.weatherAirportIndex+step)%weatherAirports.length;
+        if(state.weatherByAirport?.[weatherAirports[index].key]){state.weatherAirportIndex=index;break;}
+      }
       updateAirportWeather();
     }, 5000);
   }
@@ -1892,7 +1895,6 @@
         <header class="topbar">
           <div class="brand compact-brand">
             <img src="${logoUrl}" alt="heycar logo">
-            ${state.user ? `<span class="topbar-driver-name">${escapeHtml(shortDriverName())}</span>` : ""}
             ${state.partner?.logo_url ? `<img class="partner-brand-logo" src="${escapeHtml(state.partner.logo_url)}" alt="${escapeHtml(state.partner.name || "partner")} logo" onerror="this.remove()">` : ""}
           </div>
           <div class="userbox">
@@ -2709,15 +2711,15 @@
     const items = (state.data.emergency_events || []).filter((item) => item.active !== false);
     return `
       ${pageHeader("緊急事件")}
-      <div class="qa-list">
+      <div class="qa-list helper-article-list helper-readable-list">
         ${items.length ? items.map((item) => `
-          <details class="qa-item">
+          <details class="qa-item helper-article-card">
             <summary>
-              <span><small>${escapeHtml(item.category || "緊急處理")}</small><strong>${escapeHtml(item.title)}</strong></span>
-              <b>＋</b>
+              <span class="helper-article-title"><strong>${escapeHtml(item.title)}</strong></span>
+              <span class="helper-article-category">${escapeHtml(item.category || "緊急處理")}</span>
             </summary>
             ${item.summary ? `<p class="qa-summary">${escapeHtml(item.summary)}</p>` : ""}
-            <div class="qa-content">${escapeHtml(item.content || "").replace(/\n/g, "<br>")}</div>
+            <div class="qa-content helper-content">${escapeHtml(item.content || "").replace(/\n/g, "<br>")}</div>
           </details>
         `).join("") : `<div class="empty">目前沒有緊急事件處理流程</div>`}
       </div>
@@ -6158,6 +6160,14 @@
     });
     try{await ensureAdminWorkspaceData('mailManagement');draw();}catch(error){if(dialog.isConnected)dialog.querySelector('[data-office-mail-rows]').textContent=error.message||'寄件資料載入失敗';}
   }
+  let officeRoadCache;
+  async function loadOfficeRoad() {
+    const token=state.apiSession;
+    if(officeRoadCache?.token===token&&Date.now()<officeRoadCache.until)return officeRoadCache.promise;
+    const promise=apiRequest('office_moving_vehicles');
+    officeRoadCache={token,until:Date.now()+5*60_000,promise};
+    return promise;
+  }
   let officeSpaceController=null,officeSpaceHost=null,officeSpaceMountId=0;
   function fitOfficeSpacePage(){const root=document.getElementById('officeSpacePage');if(root&&state.adminView==='officeSpace')root.style.height=Math.max(260,window.innerHeight-Math.max(0,root.getBoundingClientRect().top))+'px';}
   window.addEventListener('resize',fitOfficeSpacePage);
@@ -6165,12 +6175,12 @@
   async function mountOfficeSpacePage(){
     const root=document.getElementById('officeSpacePage');if(!state.admin||state.adminView!=='officeSpace'||!root||officeSpaceHost===root)return;
     disposeOfficeSpace();officeSpaceHost=root;const mountId=officeSpaceMountId,current=()=>officeSpaceHost===root&&root.isConnected&&state.admin&&state.adminView==='officeSpace'&&officeSpaceMountId===mountId;let controller;fitOfficeSpacePage();
-    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261211-desk2';document.head.append(link);}
-      const {mount}=await import('./assets/office-3d.mjs?v=20261211-desk2');if(!current())return;await ensureAdminWorkspaceData('home');if(!current())return;
+    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261211-office-road1';document.head.append(link);}
+      const {mount}=await import('./assets/office-3d.mjs?v=20261211-office-road1');if(!current())return;await ensureAdminWorkspaceData('home');if(!current())return;
       const shared=await apiRequest('office_space_load');if(!current())return;
       const people=(state.data.admin_users||[]).filter(p=>p.active!==false).map(p=>({id:p.id,name:p.name,avatar_url:avatarProfiles.find(a=>a.actor_id===p.id&&a.actor_type==='admin')?.avatar_url||p.avatar_url||''})),me=currentAdminChatId();if(!people.some(p=>p.id===me))people.unshift({id:me,name:currentAdminChatName(),avatar_url:avatarProfiles.find(a=>a.actor_id===me&&a.actor_type==='admin')?.avatar_url||state.adminProfile?.avatar_url||(me==='super-admin'?'./assets/heycar-afide-logo.png':'')});
       const sharedPeople=(shared.people||[]).map(p=>({...p,active:true,avatar_url:people.find(x=>x.id===p.id)?.avatar_url||''}));for(const p of people)if(!sharedPeople.some(x=>x.id===p.id))sharedPeople.push(p);
-      controller=await mount(root,{people:sharedPeople,me,sharedLayout:shared.layout,sharedRevision:shared.revision,sharedDecorations:shared.decorations,decorationsAvailable:shared.decorations_available,onSaveDecoration:payload=>apiRequest('office_desk_decor',payload),onSaveShared:payload=>apiRequest('office_space_save',payload),onLoadShared:()=>apiRequest('office_space_load'),announcements:state.data.staff_announcements||[],calendar:state.data.staff_calendar_events||[],shortcuts:Object.entries(adminNavLabels).filter(([key])=>['home','vehicleLoans'].includes(key)||adminCan(key)),onNavigate:key=>document.querySelector('[data-admin-view="'+CSS.escape(key)+'"]')?.click(),onLoadParking:()=>apiRequest('quick_loan_parking'),onParkingOpen:async(vehicle,refresh)=>{await ensureOptionalLibrary('officeFeatures');if(!current())return;const ownId=state.adminProfile?.is_super_admin?'super-admin':state.adminProfile?.id,loan=(vehicle.loans||[]).find(l=>l.status==='approved'&&!l.actual_return_at&&new Date(l.borrow_at)<=new Date()&&(state.adminProfile?.is_super_admin||l.borrower===ownId));return window.HeycarOfficeFeatures.openQuick({api:apiRequest,isRoot:!!state.adminProfile?.is_super_admin,ownId,initialPlate:vehicle.plate_no,vehicleId:vehicle.id,initialMode:loan?'return':'borrow',onLoan:l=>{const old=(state.data.vehicle_loans||[]).find(x=>x.id===l.id);if(old)Object.assign(old,l);else (state.data.vehicle_loans ||= []).unshift(l);void refresh();},onClose:refresh});},onPrinter:adminCan('mailManagement')?openOfficeMail:null,onStatus:availability=>apiRequest('office_space_status',{availability}),onBoard:adminCan('boardManagement')?()=>document.querySelector('[data-admin-view=boardManagement]')?.click():null,onCalendar:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-calendar')?.scrollIntoView({block:'start',behavior:'smooth'});},onAnnouncements:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-notice-board')?.scrollIntoView({block:'start',behavior:'smooth'});},identity:'admin:'+me,canEdit:shared.can_edit===true,onChat:id=>{void openAdminStaffConversation(id);}});if(!current())controller?.dispose();else{officeSpaceController=controller;fitOfficeSpacePage();}
+      controller=await mount(root,{people:sharedPeople,me,sharedLayout:shared.layout,sharedRevision:shared.revision,sharedDecorations:shared.decorations,decorationsAvailable:shared.decorations_available,onSaveDecoration:payload=>apiRequest('office_desk_decor',payload),onSaveShared:payload=>apiRequest('office_space_save',payload),onLoadShared:()=>apiRequest('office_space_load'),announcements:state.data.staff_announcements||[],calendar:state.data.staff_calendar_events||[],shortcuts:Object.entries(adminNavLabels).filter(([key])=>['home','vehicleLoans'].includes(key)||adminCan(key)),onNavigate:key=>document.querySelector('[data-admin-view="'+CSS.escape(key)+'"]')?.click(),onLoadParking:()=>apiRequest('quick_loan_parking'),onLoadRoad:loadOfficeRoad,onParkingOpen:async(vehicle,refresh)=>{await ensureOptionalLibrary('officeFeatures');if(!current())return;const ownId=state.adminProfile?.is_super_admin?'super-admin':state.adminProfile?.id,loan=(vehicle.loans||[]).find(l=>l.status==='approved'&&!l.actual_return_at&&new Date(l.borrow_at)<=new Date()&&(state.adminProfile?.is_super_admin||l.borrower===ownId));return window.HeycarOfficeFeatures.openQuick({api:apiRequest,isRoot:!!state.adminProfile?.is_super_admin,ownId,initialPlate:vehicle.plate_no,vehicleId:vehicle.id,initialMode:loan?'return':'borrow',onLoan:l=>{const old=(state.data.vehicle_loans||[]).find(x=>x.id===l.id);if(old)Object.assign(old,l);else (state.data.vehicle_loans ||= []).unshift(l);void refresh();},onClose:refresh});},onPrinter:adminCan('mailManagement')?openOfficeMail:null,onStatus:availability=>apiRequest('office_space_status',{availability}),onBoard:adminCan('boardManagement')?()=>document.querySelector('[data-admin-view=boardManagement]')?.click():null,onCalendar:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-calendar')?.scrollIntoView({block:'start',behavior:'smooth'});},onAnnouncements:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-notice-board')?.scrollIntoView({block:'start',behavior:'smooth'});},identity:'admin:'+me,canEdit:shared.can_edit===true,onChat:id=>{void openAdminStaffConversation(id);}});if(!current())controller?.dispose();else{officeSpaceController=controller;fitOfficeSpacePage();}
     }catch(error){if(!current())return;root.innerHTML='<p class="office-loading">辦公室載入失敗，請點選空間重試。</p>';officeSpaceHost=null;}
   }
   function adminHome() {
@@ -6242,7 +6252,8 @@
     const profile = user.systemAvatar?null:avatarProfiles.find(row=>row.actor_id === user.id&&row.actor_type===(user.avatar_type||"admin"));
     const url = String(profile?.avatar_url || user.avatar_url || (isSuper ? "./assets/heycar-afide-logo.png" : ""));
     const safeUrl = isSuper || (url.startsWith("/")&&!url.startsWith("//")) || url.startsWith("./assets/") || /^https?:\/\//i.test(url) || /^data:image\/(png|jpeg|webp);base64,/i.test(url);
-    return `<span class="staff-avatar">${safeUrl ? `<img ${isSuper ? 'class="staff-super-avatar"' : ""} src="${escapeHtml(url)}" alt="${escapeHtml(user.name || "夥伴")}的頭像" loading="${eager ? "eager" : "lazy"}">` : `<span>${escapeHtml(String(user.name || "夥").slice(-2))}</span>`}</span>`;
+    const placeholder = '<svg class="avatar-placeholder" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="11" r="5"/><path d="M6 28v-2a10 10 0 0 1 20 0v2z"/></svg>';
+    return `<span class="staff-avatar">${placeholder}${safeUrl ? `<img ${isSuper ? 'class="staff-super-avatar"' : ""} src="${escapeHtml(url)}" alt="${escapeHtml(user.name || "夥伴")}的頭像" loading="${eager ? "eager" : "lazy"}" onerror="this.remove()">` : ""}</span>`;
   }
 
   function staffNoticeAuthor(item) {
@@ -7130,7 +7141,13 @@
     `;
   }
 
-  function adminVehicles() {
+  const mobileVehicleLayout=window.matchMedia("(max-width: 720px)");
+  mobileVehicleLayout.addEventListener("change", () => {
+    const results=document.getElementById("vehicleManagementResults");
+    if(results) results.innerHTML=vehicleManagementResults();
+  });
+
+  function vehicleManagementResults() {
     const search = state.vehicleSearch.trim().toUpperCase();
     const vehicles = [...state.data.vehicles]
       .filter((vehicle) => {
@@ -7142,15 +7159,33 @@
           && (!state.vehicleDealerFilter || vehicle.dealer_partner_id === state.vehicleDealerFilter);
       })
       .sort((a, b) => String(a.plate_no || "").localeCompare(String(b.plate_no || "")));
+    const page = fleetListPage(vehicles, state.vehiclePage, 24, "data-vehicle-page");
+    const content=mobileVehicleLayout.matches?vehicleMobileRows(page.rows):state.vehicleViewMode==="visual"?vehicleManagementCards(page.rows):vehicleManagementRows(page.rows);
+    return content+page.controls;
+  }
+
+  function vehicleMobileRows(rows) {
+    if (!rows.length) return '<div class="vehicles-mobile-results empty">找不到符合的車輛</div>';
+    return `<div class="vehicles-mobile-results">${rows.map(vehicle => {
+      const model = [vehicle.brand, vehicle.model].filter(Boolean).join(" ");
+      return `<article class="vehicle-mobile-card">
+        <div class="vehicle-mobile-heading"><strong>${escapeHtml(vehicle.plate_no || "—")}</strong>${vehicleStatusBadge(vehicle.status)}</div>
+        <div class="vehicle-mobile-meta"><span>${escapeHtml(model || "未設定車款")}</span><span>${escapeHtml(vehicleAssignedDriverLabel(vehicle) || "未指派")}</span></div>
+        ${state.vehicleViewMode==="visual"?vehicleVisualArt(vehicle,vehicleDrivers(vehicle)):""}
+        <div class="vehicle-card-actions">${vehicleCompactActions(vehicle)}</div>
+      </article>`;
+    }).join("")}</div>`;
+  }
+
+  function adminVehicles() {
     const statuses = [...new Set(state.data.vehicles.map((item) => item.status).filter(Boolean))].sort();
     const regions = [...new Set(state.data.vehicles.map((item) => item.vehicle_region).filter(Boolean))].sort();
     const fuels = [...new Set(state.data.vehicles.map((item) => item.fuel_type).filter(Boolean))].sort();
     const dealers = dealerPartners();
-    const page = fleetListPage(vehicles, state.vehiclePage, 24, "data-vehicle-page");
     return `
       <div class="vehicle-toolbar vehicle-toolbar-compact">
         <form id="vehicleSearchForm" class="vehicle-search-bar vehicle-management-toolbar" aria-label="車輛管理篩選與操作">
-          <input aria-label="搜尋車輛" name="plate" value="${escapeHtml(state.vehicleSearch)}" placeholder="車牌／車款／司機" autocomplete="off">
+          <input aria-label="搜尋車輛" name="plate" value="${escapeHtml(state.vehicleSearch)}" placeholder="車牌／車款／司機" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text">
           <select aria-label="車輛狀態篩選" name="status"><option value="">狀態</option>${statuses.map((value) => `<option ${state.vehicleStatusFilter === value ? "selected" : ""}>${escapeHtml(value)}</option>`).join("")}</select>
           <select aria-label="所屬車商篩選" name="dealer"><option value="">全部車商</option>${dealers.map((dealer) => `<option value="${dealer.id}" ${state.vehicleDealerFilter === dealer.id ? "selected" : ""}>${escapeHtml(dealer.name)}</option>`).join("")}</select>
           <select aria-label="車輛區域篩選" name="region"><option value="">區域</option>${regions.map((value) => `<option ${state.vehicleRegionFilter === value ? "selected" : ""}>${escapeHtml(value)}</option>`).join("")}</select>
@@ -7160,8 +7195,7 @@
           <div class="actions"><button type="button" class="ghost-btn ${state.vehicleViewMode === "list" ? "active" : ""}" data-vehicle-view="list">列表</button><button type="button" class="ghost-btn ${state.vehicleViewMode === "visual" ? "active" : ""}" data-vehicle-view="visual">圖像</button><button type="button" class="ghost-btn" data-export="vehicles">匯出 Excel</button><button type="button" class="ghost-btn" data-vehicle-changes>換車安排</button><button type="button" class="primary-btn" data-modal="vehicle">新增車輛</button></div>
         </form>
       </div>
-      ${state.vehicleViewMode === "visual" ? vehicleManagementCards(page.rows) : vehicleManagementRows(page.rows)}
-      ${page.controls}
+      <div id="vehicleManagementResults">${vehicleManagementResults()}</div>
     `;
   }
 
@@ -10269,21 +10303,22 @@
   async function loadAirportWeather() {
     if (!document.getElementById("airportWeather")) return;
     startWeatherTicker();
-    if (Object.keys(state.weatherByAirport || {}).length === weatherAirports.length && Date.now() - state.weatherFetchedAt < 10 * 60_000) {
+    if (Object.keys(state.weatherByAirport || {}).length && Date.now() - state.weatherFetchedAt < 10 * 60_000) {
       updateAirportWeather();
       return;
     }
     if (state.weatherLoading) return;
     state.weatherLoading = true;
     try {
-      const results = await Promise.all(weatherAirports.map(async (airport) => {
+      const results = (await Promise.allSettled(weatherAirports.map(async (airport) => {
         const response = await fetch(airport.url, { cache: "default" });
         if (!response.ok) throw new Error("weather request failed");
         const payload = await response.json();
         if (!payload.current) throw new Error("weather payload missing current");
         return [airport.key, payload.current];
-      }));
-      state.weatherByAirport = Object.fromEntries(results);
+      }))).flatMap(result => result.status === "fulfilled" ? [result.value] : []);
+      if (!results.length) throw new Error("weather unavailable");
+      state.weatherByAirport = {...state.weatherByAirport, ...Object.fromEntries(results)};
       state.weather = state.weatherByAirport.TPE || results[0]?.[1] || null;
       state.weatherFetchedAt = Date.now();
       updateAirportWeather();
@@ -10300,9 +10335,10 @@
   }
 
   function weatherMarkup() {
-    const airport = weatherAirports[state.weatherAirportIndex % weatherAirports.length] || weatherAirports[0];
+    const active = weatherAirports[state.weatherAirportIndex % weatherAirports.length];
+    const airport = state.weatherByAirport?.[active?.key] ? active : weatherAirports.find(item => state.weatherByAirport?.[item.key]) || active || weatherAirports[0];
     const weather = state.weatherByAirport?.[airport.key] || (airport.key === "TPE" ? state.weather : null);
-    if (!weather) return `<span class="weather-label">${escapeHtml(airport.label)}</span><strong>天氣載入中</strong>`;
+    if (!weather) return `<span class="weather-label">${escapeHtml(airport.label)}</span><strong>${state.weatherLoading ? "天氣載入中" : "天氣暫無資料"}</strong>`;
     const description = weatherDescription(weather.weather_code);
     return `<span class="weather-label">${escapeHtml(airport.label)}</span><strong>${Math.round(weather.temperature_2m)}°C ${description}</strong><small>風速 ${Math.round(weather.wind_speed_10m)} km/h</small>`;
   }
@@ -11810,14 +11846,8 @@
     }
     if (e.target.id === "vehicleSearchForm") {
       e.preventDefault();
-      state.vehiclePage = 1;
-      const data = new FormData(e.target);
-      state.vehicleSearch = String(data.get("plate") || "").trim();
-      state.vehicleStatusFilter = String(data.get("status") || "");
-      state.vehicleRegionFilter = String(data.get("region") || "");
-      state.vehicleFuelFilter = String(data.get("fuel") || "");
-      state.vehicleDealerFilter = String(data.get("dealer") || "");
-      render();
+      clearTimeout(managementSearchTimer);
+      applyManagementSearch(e.target);
     }
     if (e.target.matches(".dispatch-assign-form")) {
       e.preventDefault();
@@ -12031,10 +12061,25 @@
   function applyManagementSearch(form,keepFocus=false){
     if(!form?.isConnected||!state.admin)return;
     const field=form.querySelector(form.id==='driverSearchForm'?'[name=search]':'[name=plate]'),value=field.value,start=field.selectionStart,end=field.selectionEnd,id=form.id;
-    if(id==='driverSearchForm')state.driverSearch=value;else{const values=new FormData(form);state.vehiclePage=1;state.vehicleSearch=value;state.vehicleStatusFilter=String(values.get('status')||'');state.vehicleRegionFilter=String(values.get('region')||'');state.vehicleFuelFilter=String(values.get('fuel')||'');state.vehicleDealerFilter=String(values.get('dealer')||'');}
+    if(id==='driverSearchForm')state.driverSearch=value;else{const values=new FormData(form);state.vehiclePage=1;state.vehicleSearch=value;state.vehicleStatusFilter=String(values.get('status')||'');state.vehicleRegionFilter=String(values.get('region')||'');state.vehicleFuelFilter=String(values.get('fuel')||'');state.vehicleDealerFilter=String(values.get('dealer')||'');
+      const results = document.getElementById('vehicleManagementResults');
+      if (results) results.innerHTML = vehicleManagementResults();
+      return;
+    }
     render();if(keepFocus){const next=document.querySelector('#'+id+' [name='+field.name+']');if(next){next.focus({preventScroll:true});try{next.setSelectionRange(start,end);}catch{}}}
   }
-  function queueManagementSearch(event){const field=event.target.closest('#driverSearchForm [name=search],#vehicleSearchForm [name=plate]');if(!field)return;clearTimeout(managementSearchTimer);if(event.isComposing)return;const form=field.form;managementSearchTimer=setTimeout(()=>applyManagementSearch(form,document.activeElement===field),180);}
+  function queueManagementSearch(event){
+    const field=event.target.closest('#driverSearchForm [name=search],#vehicleSearchForm [name=plate]');
+    if(!field)return;
+    clearTimeout(managementSearchTimer);
+    if(event.isComposing)return;
+    const form=field.form;
+    if(form.id==='vehicleSearchForm'){
+      applyManagementSearch(form);
+      return;
+    }
+    managementSearchTimer=setTimeout(()=>applyManagementSearch(form,document.activeElement===field),180);
+  }
   document.addEventListener('input',queueManagementSearch);
   document.addEventListener('compositionstart',event=>{if(event.target.closest('#driverSearchForm,#vehicleSearchForm'))clearTimeout(managementSearchTimer);});
   document.addEventListener('compositionend',queueManagementSearch);

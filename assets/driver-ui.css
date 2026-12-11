@@ -133,6 +133,38 @@
 .is-driver-session .office-feature-dialog>header>button{width:42px;height:42px;min-width:42px;border-radius:8px}
 .is-driver-session .office-feature-dialog .office-feature-body{padding:16px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .is-driver-session :is(.driver-workspace,.modal,.office-feature-dialog) button:disabled{cursor:default;opacity:.6}
-@media(max-width:620px){.is-driver-session .topbar{padding:12px 14px;gap:8px}.is-driver-session .topbar .brand{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}.is-driver-session .topbar .brand>img{height:28px;width:auto;max-width:140px;object-fit:contain;object-position:left}.is-driver-session .topbar .airport-weather{display:none!important}.is-driver-session .topbar-driver-name{font-size:13px;max-width:100%;word-break:normal}.is-driver-session .topbar .userbox{gap:6px}.is-driver-session .topbar .ghost-btn{padding:8px 10px}.is-driver-session .feature-card,.is-driver-session .feature-card.dispatch-feature-card{min-height:94px;padding:12px;gap:9px}.is-driver-session .feature-card .feature-icon{width:36px;height:36px;min-width:36px;flex-basis:36px}.is-driver-session .feature-card strong{font-size:14px}.is-driver-session .dashboard-grid{gap:10px}}
+@media(max-width:620px){.is-driver-session .topbar{padding:12px 14px;gap:8px}.is-driver-session .topbar .brand{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}.is-driver-session .topbar .brand>img{height:28px;width:auto;max-width:140px;object-fit:contain;object-position:left}.is-driver-session .topbar-driver-name{font-size:13px;max-width:100%;word-break:normal}.is-driver-session .topbar .userbox{gap:6px}.is-driver-session .topbar .ghost-btn{padding:8px 10px}.is-driver-session .feature-card,.is-driver-session .feature-card.dispatch-feature-card{min-height:94px;padding:12px;gap:9px}.is-driver-session .feature-card .feature-icon{width:36px;height:36px;min-width:36px;flex-basis:36px}.is-driver-session .feature-card strong{font-size:14px}.is-driver-session .dashboard-grid{gap:10px}}
 @media(min-width:1000px){.is-driver-session .dashboard-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.is-driver-session .feature-card{transition:none}}
+
+.staff-avatar{position:relative;overflow:hidden;background:#eef0f2;color:#85909b}
+.staff-avatar .avatar-placeholder{position:absolute;inset:15%;width:70%;height:70%;fill:currentColor;pointer-events:none}
+.staff-avatar img{position:relative;width:100%;height:100%;object-fit:cover;background:#eef0f2}
+.is-driver-session .topbar .airport-weather{display:grid;align-content:center;min-width:0;flex:none;gap:2px;background:#f5f7fa;border:1px solid #e3e8ee;border-radius:8px}
+.is-driver-session .topbar .airport-weather strong{white-space:nowrap}
+.is-driver-session .driver-workspace .luxury-card-mesh:has(.driver-maintenance-card){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:12px;align-items:start}
+.is-driver-session .driver-workspace .driver-maintenance-card{display:grid;gap:9px;padding:12px 14px;border-radius:12px;background:#fff;border:1px solid var(--driver-line);box-shadow:none}
+.is-driver-session .driver-maintenance-card :is(.lux-item-top,.lux-item-actions,.maintenance-schedule){margin:0}
+.is-driver-session .driver-maintenance-card .lux-item-title{font-size:16px;overflow-wrap:anywhere}
+.is-driver-session .driver-maintenance-card .maintenance-schedule{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:8px;background:#f5f7fa;border:0;border-radius:8px}
+.is-driver-session .driver-maintenance-card .schedule-details{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;min-width:0}
+.is-driver-session .driver-maintenance-card .maintenance-vendor{display:flex;align-items:center;gap:6px;flex-wrap:wrap;overflow-wrap:anywhere}
+.is-driver-session .driver-maintenance-card .lux-item-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.is-driver-session .message-center-list{display:grid;gap:10px;max-width:880px;margin-inline:auto}
+.is-driver-session .driver-workspace .message-center-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 10px;align-items:start;background:#fff;padding:12px 14px}
+.is-driver-session .message-center-row .message-kind{grid-column:1;justify-self:start}
+.is-driver-session .message-center-row time{grid-row:1;grid-column:2;justify-self:end;font-size:12px;white-space:nowrap}
+.is-driver-session .message-center-row>div{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}
+.is-driver-session .message-center-row p{margin:4px 0;color:#4d5b6b;line-height:1.55}
+.is-driver-session .message-center-row>button{grid-column:2;justify-self:end}
+.is-driver-session .helper-readable-list{max-width:880px;margin-inline:auto}
+.is-driver-session .helper-readable-list .qa-summary{margin:0;padding:0 16px 10px;color:#4d5b6b}
+.is-driver-session .helper-readable-list :is(.qa-content,.helper-content){overflow-wrap:anywhere}
+@media(max-width:620px){
+ .is-driver-session .topbar{padding:8px;gap:5px}
+ .is-driver-session .topbar .userbox{gap:5px}
+ .is-driver-session .topbar .airport-weather{padding:4px 6px;font-size:10px}
+ .is-driver-session .topbar .airport-weather small{display:none}
+ .is-driver-session .topbar .brand>img{max-width:min(100%,106px)}
+ .is-driver-session :is(.driver-workspace,.modal,.office-feature-dialog) :is(input,select,textarea){font-size:16px}
+}

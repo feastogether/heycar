@@ -1,3 +1,4 @@
+import { officeMovingDrivers, satelliteSpeed } from "./satellite-motion.mjs";
 import {mailPrintStaffActions,mailPrintDeviceActions,createMailPrintHandler} from './mail-printing.mjs';
 import {officeFeatureActions,createOfficeFeatureHandler} from './office-features.mjs';
 import {createLineNotifier} from './line-notifications.mjs';
@@ -1713,11 +1714,21 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return json({ data });
     }
+    if (body.action === "office_moving_vehicles") {
+      if (session.session_type !== "admin") return json({ error: "ACTION_NOT_ALLOWED" }, 403);
+      const snapshot = await loadEupVehicleSnapshot();
+      return json({ drivers: officeMovingDrivers(snapshot.vehicles || []), configured: snapshot.configured });
+    }
     if (body.action === "eup_vehicle_snapshot") {
       if (session.session_type !== "admin" || !session.is_super_admin) {
         return json({ error: "SUPER_ADMIN_REQUIRED" }, 403);
       }
-      return json(await loadEupVehicleSnapshot({ carUnicode: compactText(body.car_unicode) }));
+      const snapshot = await loadEupVehicleSnapshot({ carUnicode: compactText(body.car_unicode) });
+      return json({...snapshot, vehicles: snapshot.vehicles.map((vehicle: any) => {
+        const speed = satelliteSpeed(vehicle.speed);
+        const status = speed === 0 && /行駛|moving/i.test(vehicle.status) ? "靜止" : vehicle.status;
+        return {...vehicle, speed, status};
+      })});
     }
     if (body.action === "bind_line_driver") {
       if (session.session_type !== "driver" || !session.driver_id) return json({ error: "ACTION_NOT_ALLOWED" }, 403);

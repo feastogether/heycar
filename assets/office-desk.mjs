@@ -1,4 +1,4 @@
-import {deskItems,deskSurface,fitsDesk,resolveDeskLayout,snapDeskPoint} from './office-desk-layout.mjs?v=20261211-desk2';
+import {deskItems,deskSurface,fitsDesk,resolveDeskLayout,snapDeskPoint} from './office-desk-layout.mjs?v=20261211-office-road1';
 
 export const deskToys = [
  {id:'grin',name:'歪牙怪',color:'#8865a8'},
@@ -28,7 +28,13 @@ export function plantHealth(plant,wateredOn,day=deskDay()){
  if(!plant)return 'empty';
  const days=(Date.parse(day)-Date.parse(wateredOn))/86400000;
  if(days>=2)return 'dead';
- return days===1?'thirsty':'fresh';
+ return !Number.isFinite(days)||days===1?'thirsty':'fresh';
+}
+
+export function fishHealth(fish,fedOn,since,day=deskDay()){
+ if(!fish)return 'empty';
+ const days=(Date.parse(day)-Date.parse(fedOn&&(!since||fedOn>=since)?fedOn:since))/86400000;
+ return days>=2?'dead':fedOn===day?'fresh':'hungry';
 }
 
 export function openDeskDrawer(host,{name,editable,read,change,onClose,waterFirst,zone}){
@@ -55,7 +61,6 @@ export function openDeskDrawer(host,{name,editable,read,change,onClose,waterFirs
   const surface=deskSurface(zone);
   const style=(box)=>'left:'+((box.x/surface.width+.5)*100)+'%;top:'+((box.z/surface.depth+.5)*100)+'%;width:'+(box.width/surface.width*100)+'%;height:'+(box.depth/surface.depth*100)+'%';
   content.innerHTML='<section><h3>擺放位置</h3><p class="o-desk-layout-hint">拖動擺設，或先選擇物品再點桌面。</p><div class="o-desk-layout-surface" aria-label="桌面配置">'+
-   surface.obstacles.map(item=>'<span class="o-desk-obstacle" style="'+style(item)+'">'+item.name+'</span>').join('')+
    Object.entries(positions).map(([kind,point])=>'<button type="button" data-desk-marker="'+kind+'" aria-pressed="'+(selected===kind)+'" style="'+style({...deskItems[kind],...point})+'">'+deskItems[kind].name+'</button>').join('')+
    '</div><div class="o-desk-layout-actions"><button type="button" data-desk-arrange-back>返回</button><button type="button" data-desk-reset-position>預設位置</button><button type="button" data-desk-operation="placement">儲存位置</button></div></section>';
  }
@@ -63,11 +68,12 @@ export function openDeskDrawer(host,{name,editable,read,change,onClose,waterFirs
   if(arranging){renderPlacement();return;}
   const decor=read();
   const health=plantHealth(decor.plant,decor.watered_on);
+  const aquarium=fishHealth(decor.fish,decor.fed_on,decor.fish_since);
   if(!editable){
    const toy=deskToys.find(item=>item.id===decor.toy)?.name||'未擺設';
    const plant=deskPlants.find(item=>item.id===decor.plant)?.name||'未種植';
    const fish=deskFish.find(item=>item.id===decor.fish)?.name;
-   content.textContent=[toy,plant,fish].filter(Boolean).join(' · ');
+   content.textContent=[toy,health==='dead'?'盆栽已枯萎':plant,aquarium==='dead'?'魚已死亡':fish].filter(Boolean).join(' · ');
    return;
   }
   const choices=(items,operation,current)=>[...items,{id:'',name:'不擺放',color:'#d9ded8'}].map(item=>
@@ -78,10 +84,10 @@ export function openDeskDrawer(host,{name,editable,read,change,onClose,waterFirs
    '<section data-desk-plants><h3>盆栽</h3><div class="o-desk-choices">'+choices(deskPlants,'plant',decor.plant)+'</div>'+
    (care?'<div class="o-plant-care" data-health="'+health+'"><span>'+care+'</span>'+
     (health==='dead'?'<button type="button" data-desk-operation="replant">重新種植</button>':health==='thirsty'?'<button type="button" data-desk-operation="water">澆水</button>':'')+'</div>':'')+'</section>'+
-   '<section><h3>魚缸</h3><div class="o-desk-choices">'+choices(deskFish,'fish',decor.fish)+'</div>'+
-   (decor.fish?'<div class="o-plant-care"><span>'+(decor.fed_on===deskDay()?'今天已餵食':'今天還沒餵魚')+'</span>'+
-    (decor.fed_on===deskDay()?'':'<button type="button" data-desk-operation="feed">餵魚</button>')+'</div>':'')+'</section>'+
-   (decor.toy||decor.plant||decor.fish?'<button type="button" class="o-desk-arrange" data-desk-arrange>調整擺放位置</button>':'');
+   '<section data-desk-aquarium><h3>魚缸</h3><div class="o-desk-choices">'+choices(deskFish,'fish',decor.fish)+'</div>'+
+   (decor.fish?'<div class="o-plant-care" data-health="'+aquarium+'"><span>'+(aquarium==='dead'?'魚已死亡':aquarium==='fresh'?'今天已餵食':'今天還沒餵魚')+'</span>'+
+    (aquarium==='dead'?'<button type="button" data-desk-operation="restock">重新養魚</button>':aquarium==='hungry'?'<button type="button" data-desk-operation="feed">餵魚</button>':'')+'</div>':'')+'</section>'+
+   '<button type="button" class="o-desk-arrange" data-desk-arrange>調整擺放位置</button>';
  }
  const pointFromEvent=(surface,event)=>{
   const rect=surface.getBoundingClientRect(),metrics=deskSurface(zone);
@@ -169,6 +175,6 @@ export function openDeskDrawer(host,{name,editable,read,change,onClose,waterFirs
  dialog.addEventListener('close',()=>{dialog.remove();onClose();},{once:true});
  render();
  dialog.showModal();
- if(waterFirst)dialog.querySelector('[data-desk-plants] button[data-desk-operation=water], [data-desk-plants] button[data-desk-operation=replant]')?.focus();
+ if(waterFirst)dialog.querySelector(waterFirst==='fish'?'[data-desk-operation=restock]':'[data-desk-plants] button[data-desk-operation=water], [data-desk-plants] button[data-desk-operation=replant]')?.focus();
  return {dialog,refresh:()=>{if(!busy&&!arranging&&dialog.open)render();}};
 }

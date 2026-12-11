@@ -72,3 +72,34 @@ body:has(.admin-shell) .modal-actions>.error{flex:1 1 100%;margin:0}
  .admin-shell>.admin-topbar [data-own-avatar]{width:32px;min-width:32px;height:32px;min-height:32px}
  .admin-shell>.admin-topbar>.userbox>[data-action=logout]{padding-inline:7px}
 }
+
+.vehicles-mobile-results{display:none}
+.vehicle-editor-modal .modal-form-body>*{min-width:0}
+.vehicle-editor-modal .modal-form-body :is(input,select,textarea){box-sizing:border-box;max-width:100%;min-width:0}
+.vehicle-editor-modal .vehicle-file-chip{max-width:100%;overflow-wrap:anywhere}
+@media(max-width:720px){
+ .vehicles-mobile-results{display:grid;gap:8px}
+ .vehicle-mobile-card{display:grid;gap:6px;padding:10px 12px;border:1px solid #dee5ec;border-radius:10px;background:white;min-width:0}
+ .vehicle-mobile-heading,.vehicle-mobile-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}
+ .vehicle-mobile-heading strong{font-size:17px;font-variant-numeric:tabular-nums}
+ .vehicle-mobile-meta{font-size:13px;color:#536176;align-items:flex-start;overflow-wrap:anywhere}
+ .vehicle-mobile-meta span:last-child{text-align:right}
+ .vehicle-mobile-card .vehicle-card-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding-top:5px;border-top:1px solid #eef0f3}
+ .vehicle-mobile-card .vehicle-card-actions button{min-width:0;padding:5px 2px;white-space:nowrap;font-size:12px}
+ .vehicle-toolbar .vehicle-management-toolbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;gap:6px;overflow:visible;padding:8px}
+ .vehicle-toolbar .vehicle-management-toolbar :is(input,select){min-width:0;width:100%;font-size:16px}
+ .vehicle-toolbar .vehicle-management-toolbar input{grid-column:span 3}
+ .vehicle-toolbar .vehicle-management-toolbar button[type=submit]{display:none}
+ .vehicle-toolbar .vehicle-management-toolbar button[data-action=clear-vehicle-search]{grid-column:4;grid-row:1}
+ .vehicle-toolbar .vehicle-management-toolbar .actions{grid-column:1/-1;width:100%;display:flex;gap:5px;flex-wrap:wrap}
+ .vehicle-toolbar .vehicle-management-toolbar .actions button{padding:5px 7px;font-size:12px;min-width:0}
+ .vehicle-mobile-card .vehicle-visual-art{min-width:0;max-height:140px}
+ .vehicle-editor-modal.modal{width:min(100% - 16px,570px);max-height:calc(100dvh - 16px);min-width:0;margin:auto;padding:0;overflow:hidden}
+ .vehicle-editor-modal .modal-title{padding:12px 14px;margin:0}
+ .vehicle-editor-modal .modal-form-body{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:12px;overflow-x:hidden}
+ .vehicle-editor-modal .modal-form-body :is(input,select,textarea){font-size:16px}
+ .vehicle-editor-modal .vehicle-driver-history-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0}
+ .vehicle-editor-modal .vehicle-driver-history-driver{grid-column:1/-1}
+ .vehicle-editor-modal .modal-actions{padding:8px 12px;gap:6px;flex-wrap:wrap}
+ .vehicle-editor-modal .modal-actions button{white-space:normal}
+}

@@ -14,9 +14,9 @@ export function createOfficeSpaceHandler({db,adminCan}){return async(body,sessio
  if(body.action==='office_desk_decor'){
   const seat=body.seat,revision=body.revision,operation=body.operation,item=body.item??null;
   if(typeof seat!=='string'||!(/^[A-F][1-6]$/).test(seat)||!Number.isSafeInteger(revision)||revision<0||revision>2147483646||
-    !['toy','plant','water','replant','fish','feed','placement'].includes(operation)||item!==null&&(typeof item!=='string'||item.length>20))return fail('桌面資料格式不正確');
+    !['toy','plant','water','replant','fish','feed','restock','placement'].includes(operation)||item!==null&&(typeof item!=='string'||item.length>20))return fail('桌面資料格式不正確');
   const positions=body.positions??null;
-  if(operation==='placement'&&(!positions||typeof positions!=='object'||Array.isArray(positions)||JSON.stringify(positions).length>300))return fail('桌面位置格式不正確');
+  if(operation==='placement'&&(!positions||typeof positions!=='object'||Array.isArray(positions)||JSON.stringify(positions).length>1000))return fail('桌面位置格式不正確');
   const {data,error}=await db.rpc('office_desk_decor_write_v2',{p_staff:staff,p_seat:seat,p_revision:revision,p_operation:operation,p_item:item,p_positions:positions});
   if(error)return fail(error.message||'桌面布置無法儲存',error.code==='42501'?403:error.code==='40001'?409:400);
   return {status:200,body:{decoration:data}};

@@ -1,5 +1,5 @@
-import {deskDay,deskToys,deskPlants,plantHealth} from './office-desk.mjs?v=20261211-desk2';
-import {resolveDeskLayout} from './office-desk-layout.mjs?v=20261211-desk2';
+import {deskDay,deskToys,deskPlants,plantHealth,fishHealth} from './office-desk.mjs?v=20261211-office-road1';
+import {deskItems,resolveDeskLayout} from './office-desk-layout.mjs?v=20261211-office-road1';
 
 export function createDeskAccessories({T,mat,box,rounded,cylinder,beam,pickables,request}){
  const dark=mat('#283638'),ivory=mat('#f4ead9'),ceramic=mat('#e0c1a0'),soil=mat('#554231');
@@ -126,6 +126,7 @@ export function createDeskAccessories({T,mat,box,rounded,cylinder,beam,pickables
   }
   return g;
  }
+ const expiredFish=mat('#a09a8c');
  function aquarium(id){
   const g=new T.Group();
   rounded(g,.29,.023,.155,0,.013,0,dark,.006);
@@ -169,7 +170,7 @@ export function createDeskAccessories({T,mat,box,rounded,cylinder,beam,pickables
   if(!templates.has(key))templates.set(key,make());
   return templates.get(key).clone(true);
  }
- function register(group,seat){
+ function register(group,seat,equipment){
   const x=seat.zone==='E'?-.72:-.66;
   const drawer=new T.Group();
   const closedZ=seat.zone==='E'?.52:.42;
@@ -198,13 +199,18 @@ export function createDeskAccessories({T,mat,box,rounded,cylinder,beam,pickables
   hit(plantSlot,'plant',.155,.22,.155);
   hit(fishSlot,'fish',.29,.178,.156);
   for(const slot of [toySlot,plantSlot,fishSlot])slot.visible=false;
-  desks.set(seat.id,{drawer,closedZ,interior,toySlot,plantSlot,fishSlot,toy:null,plant:null,fish:null,health:'empty'});
+  desks.set(seat.id,{equipment,drawer,closedZ,interior,toySlot,plantSlot,fishSlot,toy:null,plant:null,fish:null,health:'empty'});
  }
  function update(seats,decorations,day=deskDay()){
   for(const seat of seats){
    const desk=desks.get(seat.id),row=decorations.get(seat.person_id);
    const toyId=row?.toy||null,plantId=row?.plant||null,fishId=row?.fish||null,health=plantHealth(plantId,row?.watered_on,day);
    const positions=resolveDeskLayout(seat.zone,row);
+   for(const [kind,object] of Object.entries(desk.equipment)){
+    const home=deskItems[kind].preferred,point=positions[kind]||home;
+    object.position.set(point.x-home.x,0,point.z-home.z);
+   }
+   const aquariumHealth=fishHealth(fishId,row?.fed_on,row?.fish_since,day);
    if(desk.toy!==toyId){
     desk.toySlot.clear();
     if(colors.has(toyId))desk.toySlot.add(copyModel('toy:'+toyId,()=>toy(toyId)));
@@ -217,11 +223,21 @@ export function createDeskAccessories({T,mat,box,rounded,cylinder,beam,pickables
     desk.plant=plantId;
     desk.health=health;
    }
-   if(desk.fish!==fishId){
+   if(desk.fish!==fishId||desk.fishHealth!==aquariumHealth){
     if(desk.fishModel)desk.fishModel.removeFromParent();
     desk.fishModel=fishId?copyModel('fish:'+fishId,()=>aquarium(fishId)):null;
     if(desk.fishModel)desk.fishSlot.add(desk.fishModel);
+    const school=desk.fishModel?.getObjectByName('fish-school');
+    if(school&&aquariumHealth==='dead'){
+     feeding.delete(seat.id);
+     for(const fish of school.children){
+      fish.rotation.x=Math.PI;
+      fish.position.y=.136;
+      for(const part of fish.children)if(part.material!==dark)part.material=expiredFish;
+     }
+    }
     desk.fish=fishId;
+    desk.fishHealth=aquariumHealth;
    }
    for(const kind of ['toy','plant','fish']){
     const slot=desk[kind+'Slot'],point=positions[kind];
@@ -233,7 +249,7 @@ export function createDeskAccessories({T,mat,box,rounded,cylinder,beam,pickables
   request();
  }
  function feed(id){
-  if(desks.get(id)?.fishModel){
+  if(desks.get(id)?.fishModel&&desks.get(id).fishHealth!=='dead'){
    feeding.set(id,performance.now());
    request();
   }
@@ -256,7 +272,7 @@ export function createDeskAccessories({T,mat,box,rounded,cylinder,beam,pickables
   const desk=desks.get(id);
   if(desk){desk.drawer.position.z=desk.closedZ+(open?.14:0);desk.interior.visible=open;request();}
  }
- function info(){return [...desks].map(([id,item])=>({id,toy:item.toy,plant:item.plant,fish:item.fish,health:item.health,positions:item.positions,drawerOpen:item.interior.visible}));}
+ function info(){return [...desks].map(([id,item])=>({id,toy:item.toy,plant:item.plant,fish:item.fish,fishHealth:item.fishHealth,health:item.health,positions:item.positions,drawerOpen:item.interior.visible}));}
  function dispose(){
   for(const desk of desks.values()){desk.toySlot.clear();desk.plantModel?.removeFromParent();desk.fishModel?.removeFromParent();}
   for(const template of templates.values())template.traverse(mesh=>mesh.geometry?.dispose());

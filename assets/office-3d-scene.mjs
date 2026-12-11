@@ -1,7 +1,7 @@
 import * as T from './vendor/office-three.mjs';
 import {OrbitControls} from './vendor/office-three.mjs';
-import {createDeskAccessories} from './office-desk-model.mjs?v=20261211-desk2';
-import {createParking} from './office-parking-scene.mjs?v=20261211-office-loans1';
+import {createDeskAccessories} from './office-desk-model.mjs?v=20261211-office-road1';
+import {createParking} from './office-parking-scene.mjs?v=20261211-office-road1';
 
 export function officeClockParts(now=new Date()){
  return {time:new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now),date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(now).replaceAll('-','/')};
@@ -165,8 +165,10 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   if(!executive&&!fuzhongSeat){box(g,.03,.46,.9,-.825,.99,0,steel);box(g,.035,.3,.87,-.825,1.04,0,paper);box(g,1.63,.035,.035,0,1.235,-.475,steel);box(g,1.62,.25,.035,0,.89,-.475,panelMat);box(g,1.62,.19,.035,0,1.11,-.475,glass);
   // Fine horizontal strips make the aluminum/glass partition recognizable.
   for(let j=0;j<8;j++)box(g,1.58,.012,.04,0,1.035+j*.025,-.47,steel);}
+  const equipment={};
+  const fixture=kind=>{const part=new T.Group();g.add(part);equipment[kind]=part;return part;};
   if(fuzhongSeat){
-   const laptop=new T.Group();laptops.set(seat.id,laptop);g.add(laptop);laptop.visible=false;
+   const laptop=fixture('laptop');laptops.set(seat.id,laptop);laptop.visible=false;
    const keyboard=rounded(laptop,.34,.018,.23,0,.804,.03,laptopMetal,.008);
    keyboard.userData={deskAction:'computer',seatId:seat.id};pickables.push(keyboard);
    box(laptop,.285,.005,.132,0,.815,.014,dark);
@@ -175,27 +177,31 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
    rounded(display,.34,.237,.018,0,.116,0,dark,.008);
    box(display,.30,.194,.006,0,.116,.013,monitorScreen);
   }else{
-  const computer=rounded(g,.59,.37,.045,0,1.08,-.13,dark);computer.userData={deskAction:'computer',seatId:seat.id};pickables.push(computer);box(g,.55,.325,.008,0,1.08,-.103,monitorScreen);box(g,.045,.17,.045,0,.87,-.15,steel);box(g,.22,.02,.15,0,.8,-.12,dark);
-  box(g,.4,.018,.13,-.04,.8,.17,dark);box(g,.06,.025,.09,.33,.8,.18,dark);const notebook=box(g,.18,.018,.24,-.43,.8,.08,paper);notebook.userData={deskAction:'notes',seatId:seat.id};pickables.push(notebook);cylinder(g,.04,.1,.48,.85,-.13,gold);
-  for(let b=0;b<3;b++){const folder=box(g,.05,.27,.23,.43+b*.058,.94,-.23,[green,gold,steel][b]);folder.userData={deskAction:'files',seatId:seat.id};pickables.push(folder);}
-  const phone=box(g,.17,.035,.19,-.62,.8,-.12,dark);box(g,.035,.025,.19,-.68,.83,-.12,dark);for(let row=0;row<3;row++)for(let col=0;col<3;col++)box(g,.018,.005,.018,-.64+col*.023,.823,-.17+row*.03,steel);phone.userData={deskAction:'phone',seatId:seat.id};pickables.push(phone);const phoneHit=box(g,.26,.08,.28,-.62,.85,-.12,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));phoneHit.userData={deskAction:'phone',seatId:seat.id};pickables.push(phoneHit);materials.push(phoneHit.material);
+  const monitor=fixture('monitor');
+  const computer=rounded(monitor,.59,.37,.045,0,1.08,-.13,dark);computer.userData={deskAction:'computer',seatId:seat.id};pickables.push(computer);box(monitor,.55,.325,.008,0,1.08,-.103,monitorScreen);box(monitor,.045,.17,.045,0,.87,-.15,steel);box(monitor,.22,.02,.15,0,.8,-.12,dark);
+  box(fixture('keyboard'),.4,.018,.13,-.04,.8,.17,dark);box(fixture('mouse'),.06,.025,.09,.33,.8,.18,dark);const notebook=box(fixture('notes'),.18,.018,.24,-.43,.8,.08,paper);notebook.userData={deskAction:'notes',seatId:seat.id};pickables.push(notebook);cylinder(fixture('mug'),.038,.1,.38,.85,-.12,gold);
+  const files=fixture('files');
+  for(let b=0;b<3;b++){const folder=box(files,.05,.27,.23,.488+b*.058,.94,-.23,[green,gold,steel][b]);folder.userData={deskAction:'files',seatId:seat.id};pickables.push(folder);}
+  const telephone=fixture('phone');
+  const phone=box(telephone,.17,.035,.19,-.62,.8,-.12,dark);box(telephone,.035,.025,.19,-.68,.83,-.12,dark);for(let row=0;row<3;row++)for(let col=0;col<3;col++)box(telephone,.018,.005,.018,-.64+col*.023,.823,-.17+row*.03,steel);phone.userData={deskAction:'phone',seatId:seat.id};pickables.push(phone);const phoneHit=box(telephone,.19,.08,.20,-.62,.85,-.12,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));phoneHit.userData={deskAction:'phone',seatId:seat.id};pickables.push(phoneHit);materials.push(phoneHit.material);
+  const lamp=fixture('lamp');
   const lampX=.61,lampZ=.10;
-  cylinder(g,.095,.027,lampX,.804,lampZ,dark);
-  cylinder(g,.017,.29,lampX,.958,lampZ,steel);
+  cylinder(lamp,.095,.027,lampX,.804,lampZ,dark);
+  cylinder(lamp,.017,.29,lampX,.958,lampZ,steel);
   const on=lampIsOn(seat.id);
   const shade=new T.Mesh(new T.CylinderGeometry(.115,.155,.17,24),on?lampShadeOn:lampShadeOff);
   shade.position.set(lampX,1.167,lampZ);
   shade.castShadow=true;
   shade.userData={deskAction:'lamp',seatId:seat.id};
-  g.add(shade);
+  lamp.add(shade);
   pickables.push(shade);
   const pool=new T.Mesh(new T.BoxGeometry(.38,.001,.34),lampPoolMaterial);
   pool.position.set(lampX-.055,.79,lampZ);
-  g.add(pool);
+  lamp.add(pool);
   pool.visible=on;
   lamps.set(seat.id,{shade,pool,on});
   }
-  accessories.register(g,seat);
+  accessories.register(g,seat,equipment);
   const chair=new T.Group();chair.position.z=executive?.95:.76;chair.userData.seatId=seat.id;chairs.set(seat.id,chair);g.add(chair);cylinder(chair,.055,.42,0,.25,0,steel);rounded(chair,executive?.6:.5,.1,executive?.54:.47,0,.49,0,chairMat,.035);rounded(chair,executive?.6:.48,executive?.72:.46,.08,0,executive?.9:.76,.25,chairMat,.035);for(const x of [-.29,.29]){beam(chair,[x,.5,.1],[x,.7,.1],.018,steel);rounded(chair,.045,.035,.3,x,.72,.04,dark,.012);}for(let i=0;i<5;i++){const leg=box(chair,.035,.035,.3,0,.07,.13,steel);leg.rotation.y=i*Math.PI*2/5;leg.position.set(Math.sin(i*Math.PI*2/5)*.14,.07,Math.cos(i*Math.PI*2/5)*.14);}
   for(let i=0;i<5;i++){const angle=i*Math.PI*2/5,caster=new T.Group();caster.position.set(Math.sin(angle)*.285,.04,Math.cos(angle)*.285);caster.rotation.y=angle;chair.add(caster);box(caster,.018,.055,.03,0,.025,0,steel);for(const x of [-.02,.02]){const wheel=cylinder(caster,.035,.021,x,0,0,dark);wheel.rotation.z=Math.PI/2;}}
   const figure=new T.Group(),outfit=clothes[(seat.id.charCodeAt(0)+Number(seat.id.slice(1)))%clothes.length];

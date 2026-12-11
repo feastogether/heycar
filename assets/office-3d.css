@@ -116,3 +116,15 @@
 .o-desk-layout-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px;margin-top:10px}
 .o-desk-layout-hint{margin:0 0 10px;font-size:12px;color:#596b64}
 .o-desk-arrange{justify-self:start}
+
+.o-highway{position:absolute;inset:8px 12px auto;z-index:7;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;padding:4px 8px;border:1px solid #415660;border-radius:9px;background:#283840;color:#f4f7f8;box-shadow:0 2px 8px #182b3433;font-size:12px}
+.o-highway>strong{white-space:nowrap}
+.o-highway-lane{display:flex;align-items:center;gap:10px;min-height:30px;min-width:0;max-width:100%;overflow:auto;scrollbar-width:thin;border-top:1px dashed #c9ae70;border-bottom:1px dashed #c9ae70;padding:1px 5px;white-space:nowrap}
+.o-highway-car{display:inline-flex;align-items:center;gap:5px;flex:none;padding:2px 5px;border-radius:4px;background:#17262e;color:#f8fbfc}
+.o-highway-car svg{width:25px;height:15px;color:#e2bf78}
+.o-highway-car:nth-child(3n+2) svg{color:#9bc6dd}
+.o-highway-car:nth-child(3n) svg{color:#a9d1b4}
+@media(max-width:760px){.o-parking-card strong{display:none}.o-highway{inset:5px 6px auto;gap:5px;font-size:11px}}
+
+.office-space-page .office3d-shell:has(.o-highway) .o-toolbar{top:52px}
+.o-plant-care[data-health=dead]{background:#f8e6e3;color:#8e3830}
