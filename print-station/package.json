@@ -1,6 +1,6 @@
 {
   "name": "heycar-label-station",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "HEYCAR 寄件標籤背景列印站",
   "main": "main.cjs",
