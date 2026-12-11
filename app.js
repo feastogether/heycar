@@ -7180,9 +7180,23 @@
     return `<div class="vehicles-mobile-results">${rows.map(vehicle => {
       const model = [vehicle.brand, vehicle.model].filter(Boolean).join(" ");
       return `<article class="vehicle-mobile-card">
-        <div class="vehicle-mobile-heading"><strong>${escapeHtml(vehicle.plate_no || "—")}</strong>${vehicleStatusBadge(vehicle.status)}</div>
-        <div class="vehicle-mobile-meta"><span>${escapeHtml(model || "未設定車款")}</span><span>${escapeHtml(vehicleAssignedDriverLabel(vehicle) || "未指派")}</span></div>
-        ${state.vehicleViewMode==="visual"?vehicleVisualArt(vehicle,vehicleDrivers(vehicle)):""}
+        <div class="vehicle-mobile-summary ${state.vehicleViewMode==="visual"?"has-thumb":""}">
+          <div class="vehicle-mobile-identity">
+            <div class="vehicle-mobile-heading"><strong>${escapeHtml(vehicle.plate_no || "—")}</strong>${vehicleStatusBadge(vehicle.status)}</div>
+            <span class="vehicle-mobile-model">${escapeHtml(model || "未設定車款")}</span>
+            <span class="vehicle-mobile-driver"><small>目前使用人</small> ${escapeHtml(vehicleAssignedDriverLabel(vehicle) || "未指派")}</span>
+            ${vehicleLastUseMarkup(vehicle)}
+          </div>
+          ${state.vehicleViewMode==="visual"?vehicleVisualArt(vehicle,vehicleDrivers(vehicle)):""}
+        </div>
+        <dl class="vehicle-mobile-facts">
+          <div><dt>油品</dt><dd>${escapeHtml(vehicle.fuel_type || "—")}</dd></div>
+          <div><dt>租賃狀態</dt><dd>${leaseStatusBadge(vehicle.lease_status)}</dd></div>
+          ${vehicleInsuranceDates(vehicle)}
+          <div><dt>下次定檢</dt><dd>${expiryDateBadge(vehicle.next_inspection_date,30)}</dd></div>
+          <div><dt>保險公司</dt><dd>${escapeHtml(vehicle.insurance_company || "—")}</dd></div>
+          <div><dt>道路救援</dt><dd>${escapeHtml(vehicle.roadside_assistance_phone || "—")}</dd></div>
+        </dl>
         <div class="vehicle-card-actions">${vehicleCompactActions(vehicle)}</div>
       </article>`;
     }).join("")}</div>`;

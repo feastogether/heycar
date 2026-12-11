@@ -31,7 +31,7 @@ body:has(.admin-shell) .modal-actions>.error{flex:1 1 100%;margin:0}
 
 @media(min-width:651px){.admin-workspace .driver-management-toolbar>h2{grid-column:1;grid-row:1}.admin-workspace .driver-management-toolbar>input{grid-column:2;grid-row:1}.admin-workspace .driver-management-toolbar>select{grid-column:3;grid-row:1}.admin-workspace .driver-management-toolbar>.actions{grid-column:4;grid-row:1}}
 
-/* A single compact row owns every vehicle filter/action; narrow screens scroll this row only. */
+/* Keep filters and actions in one row on desktop. */
 .admin-workspace .vehicle-toolbar-compact{display:block;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;margin-bottom:12px}
 .admin-workspace #vehicleSearchForm{display:grid;grid-template-columns:180px 84px 160px 84px 76px auto auto auto;gap:6px;align-items:center;min-width:0;width:max-content;max-width:none;margin:0}
 .admin-workspace #vehicleSearchForm>:is(input,select,button){grid-column:auto;grid-row:auto;min-width:0;width:100%;height:38px;min-height:38px;box-sizing:border-box;margin:0;font-size:12px}
@@ -76,32 +76,80 @@ body:has(.admin-shell) .modal-actions>.error{flex:1 1 100%;margin:0}
 .vehicles-mobile-results{display:none}
 .vehicle-editor-modal .modal-form-body>*{min-width:0}
 .vehicle-editor-modal .modal-form-body :is(input,select,textarea){box-sizing:border-box;max-width:100%;min-width:0}
+.vehicle-editor-modal .driver-picker-suggestions[hidden]{display:none}
 .vehicle-editor-modal .vehicle-file-chip{max-width:100%;overflow-wrap:anywhere}
+
 @media(max-width:720px){
  .vehicles-mobile-results{display:grid;gap:8px}
- .vehicle-mobile-card{display:grid;gap:6px;padding:10px 12px;border:1px solid #dee5ec;border-radius:10px;background:white;min-width:0}
- .vehicle-mobile-heading,.vehicle-mobile-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}
- .vehicle-mobile-heading strong{font-size:17px;font-variant-numeric:tabular-nums}
- .vehicle-mobile-meta{font-size:13px;color:#536176;align-items:flex-start;overflow-wrap:anywhere}
- .vehicle-mobile-meta span:last-child{text-align:right}
- .vehicle-mobile-card .vehicle-card-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding-top:5px;border-top:1px solid #eef0f3}
- .vehicle-mobile-card .vehicle-card-actions button{min-width:0;padding:5px 2px;white-space:nowrap;font-size:12px}
- .vehicle-toolbar .vehicle-management-toolbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;gap:6px;overflow:visible;padding:8px}
- .vehicle-toolbar .vehicle-management-toolbar :is(input,select){min-width:0;width:100%;font-size:16px}
- .vehicle-toolbar .vehicle-management-toolbar input{grid-column:span 3}
- .vehicle-toolbar .vehicle-management-toolbar button[type=submit]{display:none}
- .vehicle-toolbar .vehicle-management-toolbar button[data-action=clear-vehicle-search]{grid-column:4;grid-row:1}
- .vehicle-toolbar .vehicle-management-toolbar .actions{grid-column:1/-1;width:100%;display:flex;gap:5px;flex-wrap:wrap}
- .vehicle-toolbar .vehicle-management-toolbar .actions button{padding:5px 7px;font-size:12px;min-width:0}
- .vehicle-mobile-card .vehicle-visual-art{min-width:0;max-height:140px}
- .vehicle-editor-modal.modal{width:min(100% - 16px,570px);max-height:calc(100dvh - 16px);min-width:0;margin:auto;padding:0;overflow:hidden}
- .vehicle-editor-modal .modal-title{padding:12px 14px;margin:0}
- .vehicle-editor-modal .modal-form-body{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:12px;overflow-x:hidden}
+ .vehicle-mobile-card{display:grid;gap:8px;padding:10px 12px;border:1px solid #dee5ec;border-radius:10px;background:#fff;min-width:0}
+ .vehicle-mobile-summary{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+ .vehicle-mobile-summary.has-thumb{grid-template-columns:minmax(0,1fr) clamp(78px,25vw,106px)}
+ .vehicle-mobile-identity{display:grid;gap:3px;min-width:0;align-content:center}
+ .vehicle-mobile-heading{display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;min-width:0}
+ .vehicle-mobile-heading strong{font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+ .vehicle-mobile-heading .status{padding:3px 7px;min-height:0;font-size:11px}
+ .vehicle-mobile-model,.vehicle-mobile-driver{color:#536176;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+ .vehicle-mobile-driver small,.vehicle-mobile-card .vehicle-last-use{font-size:11px}
+ .vehicle-mobile-summary .vehicle-art{height:72px;min-height:0;max-height:none;aspect-ratio:auto;border-radius:7px;padding:0}
+ .vehicle-mobile-summary .vehicle-type-photo{width:100%;height:100%;object-fit:contain}
+ .vehicle-mobile-summary .vehicle-driver-avatars{left:5px;bottom:4px}
+ .vehicle-mobile-summary .driver-avatar-bubble{width:21px;height:21px;margin-right:-4px;font-size:9px;border-width:1px}
+ .vehicle-mobile-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;margin:0;padding:7px 0;border-block:1px solid #eef0f3}
+ .vehicle-mobile-facts>div{min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 5px}
+ .vehicle-mobile-facts dt{color:#526174;font-size:11px;line-height:1.35}
+ .vehicle-mobile-facts dd{margin:0;color:#192536;font-size:12px;font-weight:700;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+ .vehicle-mobile-facts :is(.status,.expiry-badge){font-size:11px;min-height:0;padding:2px 5px;max-width:100%}
+ .vehicle-mobile-card .vehicle-card-actions{display:flex;gap:4px;margin:0;padding:0}
+ .vehicle-mobile-card .vehicle-card-actions button{flex:1;min-width:0;min-height:36px;padding:5px 2px;white-space:nowrap;font-size:12px}
+
+ .admin-workspace .vehicle-toolbar-compact{overflow:visible;margin-bottom:8px}
+ .admin-workspace #vehicleSearchForm.vehicle-management-toolbar{grid-template-columns:minmax(0,.95fr) minmax(0,1.6fr) repeat(2,minmax(0,.95fr));width:100%;max-width:100%;gap:5px;padding:0}
+ .admin-workspace #vehicleSearchForm.vehicle-management-toolbar>:is(input,select){font-size:16px;padding-inline:5px}
+ .admin-workspace #vehicleSearchForm.vehicle-management-toolbar input{grid-column:1/4;grid-row:1;padding-inline:8px}
+ .admin-workspace #vehicleSearchForm.vehicle-management-toolbar [data-action=clear-vehicle-search]{grid-column:4;grid-row:1}
+ .admin-workspace #vehicleSearchForm.vehicle-management-toolbar select{grid-row:2}
+ .admin-workspace #vehicleSearchForm.vehicle-management-toolbar button[type=submit]{display:none}
+ .admin-workspace #vehicleSearchForm.vehicle-management-toolbar .actions{grid-column:1/-1;grid-row:3;display:flex;flex-wrap:wrap;gap:4px;width:100%;justify-content:flex-start}
+ .admin-workspace #vehicleSearchForm.vehicle-management-toolbar .actions button{padding:4px 6px;min-height:34px;height:auto;font-size:12px}
+
+ .vehicle-editor-modal.modal{width:min(calc(100% - 16px),570px);max-height:calc(100dvh - 16px);min-width:0;margin:auto;padding:0;overflow:hidden}
+ .vehicle-editor-modal .modal-title{padding:10px 12px;margin:0}
+ .vehicle-editor-modal .modal-form-body{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;overflow-x:hidden}
+ .vehicle-editor-modal .modal-form-body .field{min-width:0}
  .vehicle-editor-modal .modal-form-body :is(input,select,textarea){font-size:16px}
- .vehicle-editor-modal .vehicle-driver-history-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0}
+ .vehicle-editor-modal .modal-form-body input[type=date]{display:block;width:100%;inline-size:100%;min-inline-size:0;min-height:42px;padding-inline:7px;-webkit-appearance:none;appearance:none}
+ .vehicle-editor-modal .modal-form-body input[type=date]::-webkit-date-and-time-value{margin:0;min-height:1.2em;text-align:start}
+ .vehicle-editor-modal .form-section-title{margin:0;padding:8px 9px}
+ .vehicle-editor-modal .vehicle-driver-history-panel summary{padding:9px 10px;gap:4px}
+ .vehicle-editor-modal .vehicle-driver-history-list{padding:8px 10px;gap:6px}
+ .vehicle-editor-modal .vehicle-driver-history-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:8px;min-width:0}
  .vehicle-editor-modal .vehicle-driver-history-driver{grid-column:1/-1}
- .vehicle-editor-modal .modal-actions{padding:8px 12px;gap:6px;flex-wrap:wrap}
- .vehicle-editor-modal .modal-actions button{white-space:normal}
+ .vehicle-editor-modal .driver-history-picker .driver-picker-suggestions{position:static;margin-top:4px;max-height:9rem;box-shadow:none}
+ .vehicle-editor-modal .vehicle-driver-history-actions{padding:0 10px 9px;gap:6px;flex-wrap:wrap}
+ .vehicle-editor-modal .vehicle-driver-history-actions .muted-text{font-size:11px;line-height:1.4}
+ .vehicle-editor-modal .vehicle-driver-history-remove{justify-self:end}
+ .vehicle-editor-modal .modal-actions{padding:7px 10px;gap:5px;flex-wrap:wrap}
+ .vehicle-editor-modal .modal-actions button{padding-inline:8px;white-space:normal}
+
+ .admin-workspace .driver-management-toolbar>input,.admin-workspace .driver-management-toolbar>select{font-size:16px}
+ .admin-workspace .driver-filter-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:0 0 7px;margin:0 0 8px;overflow:visible}
+ .admin-workspace .driver-filter-bar>span{display:none}
+ .admin-workspace .driver-filter-bar .filter-btn{width:100%;min-width:0;display:flex;justify-content:center;align-items:center;gap:3px;padding:4px 2px;min-height:33px;white-space:nowrap;font-size:12px}
+ .admin-workspace .driver-filter-bar .filter-btn b{margin:0;padding:1px 3px;font-size:11px;min-width:0}
+ .admin-workspace .driver-management-list{gap:7px;border-top:0}
+ .admin-workspace .driver-management-row{grid-template-columns:minmax(0,1fr);gap:7px;padding:9px 10px;border:1px solid #dee5ec;border-radius:9px;background:#fff}
+ .admin-workspace .driver-row-identity :is(.driver-avatar,.driver-photo-stack){width:38px;height:38px;flex-basis:38px;font-size:16px}
+ .admin-workspace .driver-row-identity>div{min-width:0;overflow-wrap:anywhere}
+ .admin-workspace .driver-card-title{gap:5px;flex-wrap:wrap}
+ .admin-workspace .driver-card-title strong{font-size:16px}
+ .admin-workspace .driver-row-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 7px}
+ .admin-workspace .driver-row-facts>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 4px;padding:2px 4px;overflow:visible}
+ .admin-workspace .driver-row-facts dd{margin:0;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+ .admin-workspace .driver-row-facts .expiry-badge{display:inline-flex;padding:1px 4px;font-size:11px}
+ .admin-workspace .driver-row-actions{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px;align-items:center;padding:5px 0 0}
+ .admin-workspace .driver-row-actions:has([data-line-test]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .admin-workspace .driver-row-actions button{width:100%;padding:5px 7px;min-height:34px;font-size:12px}
+ .admin-workspace .driver-row-actions .permission-switch{min-width:0;gap:4px;font-size:11px}
 }
 
 .staff-permission-reference{padding:12px 15px;margin:10px 0;border:1px solid #dde4eb;background:#fff;border-radius:10px}
