@@ -28,7 +28,7 @@ function givenName(value) {
 
 export function officeMovingDrivers(vehicles, now = Date.now()) {
   return vehicles.flatMap(vehicle => {
-    if (!vehicle.is_own_fleet || !vehicle.has_position || /停車|靜止|熄火|離線|park|stop|offline/i.test(vehicle.status || "")) return [];
+    if (!vehicle.has_position || /停車|靜止|熄火|離線|park|stop|offline/i.test(vehicle.status || "")) return [];
     const age = now - fixTimestamp(vehicle.gps_time);
     if (!satelliteSpeed(vehicle.speed) || !(age >= -60_000 && age <= MAX_FIX_AGE)) return [];
     return [{ name: givenName(vehicle.driver?.split(/[、/／]/)[0]) || "未指定司機" }];

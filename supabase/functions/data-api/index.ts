@@ -1715,13 +1715,13 @@ Deno.serve(async (req) => {
       return json({ data });
     }
     if (body.action === "office_moving_vehicles") {
-      if (session.session_type !== "admin") return json({ error: "ACTION_NOT_ALLOWED" }, 403);
+      if (session.session_type !== "admin" || !await adminCan(session,"satelliteMonitor")) return json({ error: "ADMIN_PERMISSION_DENIED" }, 403);
       const snapshot = await loadEupVehicleSnapshot();
       return json({ drivers: officeMovingDrivers(snapshot.vehicles || []), configured: snapshot.configured });
     }
     if (body.action === "eup_vehicle_snapshot") {
-      if (session.session_type !== "admin" || !session.is_super_admin) {
-        return json({ error: "SUPER_ADMIN_REQUIRED" }, 403);
+      if (session.session_type !== "admin" || !await adminCan(session,"satelliteMonitor")) {
+        return json({ error: "ADMIN_PERMISSION_DENIED" }, 403);
       }
       const snapshot = await loadEupVehicleSnapshot({ carUnicode: compactText(body.car_unicode) });
       return json({...snapshot, vehicles: snapshot.vehicles.map((vehicle: any) => {

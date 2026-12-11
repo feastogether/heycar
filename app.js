@@ -139,7 +139,7 @@
       officeFeatures:["HeycarOfficeFeatures","./assets/office-features.js?v=20261210-parking1"],
       serviceManagement:["HeycarServiceManagement","./assets/service-management.js?v=20261211-review1"],
       offboarding:["HeycarOffboarding","./assets/driver-offboarding.js?v=20261201-1"],
-      staff:["HeycarStaffManagement","./assets/staff-management.js?v=20261211-loan-history1"],
+      staff:["HeycarStaffManagement","./assets/staff-management.js?v=20261211-road3d"],
       notifications:["HeycarStaffNotifications","./assets/staff-notifications.js?v=20261201-1"],
       office:["HeycarOfficeTodos","./assets/office-todos.js?v=20261121-4"],
       payments:["HeycarPayments","./assets/admin-payments.js?v=20261206-1"],
@@ -5660,34 +5660,9 @@
     }
   }
   function adminCan(permission) {
-    if (state.adminProfile?.is_super_admin || state.adminProfile?.permissions?.all) return true;
-    const permissions = state.adminProfile?.permissions || {};
-    if(permission==="fleetOperations"&&(permissions.maintenanceManagement||permissions.idleManagement))return true;
-    if(Object.hasOwn(permissions,permission))return permissions[permission]===true;
-    const aliases = {
-      maintenanceManagement:["fleetOperations","calendar","maintenanceNotifications"],
-      idleManagement:["fleetOperations"],
-      vehicleLoans: ["loans"],
-      vehicleTypes: ["vehicles"],
-      serviceRecords: ["service_records"],
-      maintenanceNotifications: ["service_records"],
-      bom: ["service_records"],
-      insuranceCenter: ["insurance"],
-      insurancePartners: ["insurance"],
-      announcements: ["messages"],
-      personalMessages: ["messages"],
-      feedbacks: ["messages"],
-      marquee: ["messages"],
-      emergencyEvents: ["messages"],
-      driverHelperArticles: ["messages"],
-      loginSlogans: ["messages"],
-
-      payments: ["finance"],
-      mailManagement: ["messages"],
-      hiringManagement: ["drivers"],
-      dispatchCenter: ["drivers"]
-    };
-    return Boolean((aliases[permission] || []).some((key) => permissions[key]));
+    if (state.adminProfile?.is_super_admin) return true;
+    if (permission === "super") return false;
+    return adminPermissionEnabled(state.adminProfile?.permissions,permission);
   }
 
   const adminNavLabels = {
@@ -5697,7 +5672,7 @@
     equipmentManagement: "安椅管理",
     vehicleInspections: "車輛檢查",
     driverReporting: "司機報班",driverRoster:"司機班表",
-    home: "首頁",
+    home: "首頁", officeSpace: "空間",
     internalAnnouncements: "內部公告發布",
     internalCalendar: "員工行事曆編輯",
     adminUsers: "員工管理",
@@ -5747,12 +5722,43 @@
 
   adminNavDepartments.find(([, keys]) => keys.includes("marquee"))?.[1].push("loginSlogans");
 
+  const rootOnlyMenus=new Set(["navigationManagement","adminUsers","loginHistory","trafficMonitor"]);
+  const sharedMenuPermissions={driverRoster:"driverReporting"};
+  const employeeMenus=new Set(["officeSpace","home","mealOrdering","vehicleLoans"]);
+
   function adminPermissionCatalog() {
-    return [["maintenanceExceptionReview","審核保養異況","車輛事業"],["vehicleLoanHistoryAll","查看全部車輛租借紀錄","行控中心"],["driverOffboardingApprove","退隊車輛部核准／結案","下線管理"],["internalAnnouncements", "內部公告發布", "員工首頁"], ["internalCalendar", "員工行事曆編輯", "員工首頁"], ...adminNavDepartments.flatMap(([department, keys]) =>
-      keys
-        .filter((key) => !["home", "mealOrdering", "navigationManagement", "adminUsers", "loginHistory", "trafficMonitor", "satelliteMonitor"].includes(key))
-        .map((key) => [key, adminNavLabels[key] || key, department])
-    ), ...["fleetOperations", "calendar", "maintenanceNotifications"].map(key => [key, adminNavLabels[key], "車輛事業"])];
+    return [
+      ["maintenanceExceptionReview","審核保養異況","車輛事業"],
+      ["vehicleLoanHistoryAll","查看全部車輛租借紀錄","行控中心"],
+      ["vehicleLoans","車輛租借通知與管理","行控中心"],
+      ["driverOffboardingApprove","退隊車輛部核准／結案","下線管理"],
+      ["internalAnnouncements","內部公告發布","員工首頁"],
+      ["internalCalendar","員工行事曆編輯","員工首頁"],
+      ...adminNavDepartments.flatMap(([group,keys])=>keys
+        .filter(key=>!rootOnlyMenus.has(key)&&!employeeMenus.has(key)&&!sharedMenuPermissions[key])
+        .map(key=>[key,adminNavLabels[key],group])),
+      ...["fleetOperations","calendar","maintenanceNotifications"].map(key=>[key,adminNavLabels[key],"車輛事業"]),
+    ];
+  }
+
+  function permissionDirectory() {
+    const departments=(state.data.staff_departments||[]).filter(row=>!row.deleted_at);
+    const renderRow=([key,label,group],kind)=>`<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(group)}</td><td>${escapeHtml(kind)}</td>${departments.map(department=>`<td>${
+      kind==="最高管理員"?"—":kind==="全體員工"?"開啟":adminPermissionEnabled(department.permissions,sharedMenuPermissions[key]||key,department.name)?"開啟":"關閉"
+    }</td>`).join("")}</tr>`;
+    const navRows=[renderRow(["officeSpace","空間","員工辦公室"],"全體員工"),...adminNavDepartments.flatMap(([group,keys])=>keys.map(key=>{
+      const kind=rootOnlyMenus.has(key)?"最高管理員":employeeMenus.has(key)?"全體員工":sharedMenuPermissions[key]?"共用司機報班":"可設定";
+      return renderRow([key,adminNavLabels[key],group],kind);
+    }))];
+    const sidebarKeys=new Set(adminNavDepartments.flatMap(([,keys])=>keys));
+    const detailRows=adminPermissionCatalog().filter(([key])=>(!sidebarKeys.has(key)||employeeMenus.has(key))).map(item=>renderRow(item,"操作權限"));
+    return `<div class="staff-permission-reference">
+      <h3>下線管理分工</h3>
+      <ul><li>禮賓事業部：案件明細、離職日期</li><li>行政部：借貸、應付薪資、二代健保</li><li>車輛事業部：停車、罰單、維修、洗車；另需核准／結案權限</li><li>最高管理員：全部操作</li></ul>
+    </div><div class="staff-permission-table" tabindex="0" aria-label="選單及部門權限清單"><table>
+      <thead><tr><th>選單／操作</th><th>側欄分類</th><th>開放方式</th>${departments.map(row=>`<th>${escapeHtml(row.name)}</th>`).join("")}</tr></thead>
+      <tbody>${navRows.join("")}${detailRows.join("")}</tbody>
+    </table></div>`;
   }
 
   function groupedAdminNav(nav) {
@@ -6175,12 +6181,12 @@
   async function mountOfficeSpacePage(){
     const root=document.getElementById('officeSpacePage');if(!state.admin||state.adminView!=='officeSpace'||!root||officeSpaceHost===root)return;
     disposeOfficeSpace();officeSpaceHost=root;const mountId=officeSpaceMountId,current=()=>officeSpaceHost===root&&root.isConnected&&state.admin&&state.adminView==='officeSpace'&&officeSpaceMountId===mountId;let controller;fitOfficeSpacePage();
-    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261211-office-road1';document.head.append(link);}
-      const {mount}=await import('./assets/office-3d.mjs?v=20261211-office-road1');if(!current())return;await ensureAdminWorkspaceData('home');if(!current())return;
+    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261211-road3d';document.head.append(link);}
+      const {mount}=await import('./assets/office-3d.mjs?v=20261211-road3d');if(!current())return;await ensureAdminWorkspaceData('home');if(!current())return;
       const shared=await apiRequest('office_space_load');if(!current())return;
       const people=(state.data.admin_users||[]).filter(p=>p.active!==false).map(p=>({id:p.id,name:p.name,avatar_url:avatarProfiles.find(a=>a.actor_id===p.id&&a.actor_type==='admin')?.avatar_url||p.avatar_url||''})),me=currentAdminChatId();if(!people.some(p=>p.id===me))people.unshift({id:me,name:currentAdminChatName(),avatar_url:avatarProfiles.find(a=>a.actor_id===me&&a.actor_type==='admin')?.avatar_url||state.adminProfile?.avatar_url||(me==='super-admin'?'./assets/heycar-afide-logo.png':'')});
       const sharedPeople=(shared.people||[]).map(p=>({...p,active:true,avatar_url:people.find(x=>x.id===p.id)?.avatar_url||''}));for(const p of people)if(!sharedPeople.some(x=>x.id===p.id))sharedPeople.push(p);
-      controller=await mount(root,{people:sharedPeople,me,sharedLayout:shared.layout,sharedRevision:shared.revision,sharedDecorations:shared.decorations,decorationsAvailable:shared.decorations_available,onSaveDecoration:payload=>apiRequest('office_desk_decor',payload),onSaveShared:payload=>apiRequest('office_space_save',payload),onLoadShared:()=>apiRequest('office_space_load'),announcements:state.data.staff_announcements||[],calendar:state.data.staff_calendar_events||[],shortcuts:Object.entries(adminNavLabels).filter(([key])=>['home','vehicleLoans'].includes(key)||adminCan(key)),onNavigate:key=>document.querySelector('[data-admin-view="'+CSS.escape(key)+'"]')?.click(),onLoadParking:()=>apiRequest('quick_loan_parking'),onLoadRoad:loadOfficeRoad,onParkingOpen:async(vehicle,refresh)=>{await ensureOptionalLibrary('officeFeatures');if(!current())return;const ownId=state.adminProfile?.is_super_admin?'super-admin':state.adminProfile?.id,loan=(vehicle.loans||[]).find(l=>l.status==='approved'&&!l.actual_return_at&&new Date(l.borrow_at)<=new Date()&&(state.adminProfile?.is_super_admin||l.borrower===ownId));return window.HeycarOfficeFeatures.openQuick({api:apiRequest,isRoot:!!state.adminProfile?.is_super_admin,ownId,initialPlate:vehicle.plate_no,vehicleId:vehicle.id,initialMode:loan?'return':'borrow',onLoan:l=>{const old=(state.data.vehicle_loans||[]).find(x=>x.id===l.id);if(old)Object.assign(old,l);else (state.data.vehicle_loans ||= []).unshift(l);void refresh();},onClose:refresh});},onPrinter:adminCan('mailManagement')?openOfficeMail:null,onStatus:availability=>apiRequest('office_space_status',{availability}),onBoard:adminCan('boardManagement')?()=>document.querySelector('[data-admin-view=boardManagement]')?.click():null,onCalendar:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-calendar')?.scrollIntoView({block:'start',behavior:'smooth'});},onAnnouncements:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-notice-board')?.scrollIntoView({block:'start',behavior:'smooth'});},identity:'admin:'+me,canEdit:shared.can_edit===true,onChat:id=>{void openAdminStaffConversation(id);}});if(!current())controller?.dispose();else{officeSpaceController=controller;fitOfficeSpacePage();}
+      controller=await mount(root,{people:sharedPeople,me,sharedLayout:shared.layout,sharedRevision:shared.revision,sharedDecorations:shared.decorations,decorationsAvailable:shared.decorations_available,onSaveDecoration:payload=>apiRequest('office_desk_decor',payload),onSaveShared:payload=>apiRequest('office_space_save',payload),onLoadShared:()=>apiRequest('office_space_load'),announcements:state.data.staff_announcements||[],calendar:state.data.staff_calendar_events||[],shortcuts:Object.entries(adminNavLabels).filter(([key])=>['home','vehicleLoans'].includes(key)||adminCan(key)),onNavigate:key=>document.querySelector('[data-admin-view="'+CSS.escape(key)+'"]')?.click(),onLoadParking:()=>apiRequest('quick_loan_parking'),onLoadRoad:adminCan("satelliteMonitor")?loadOfficeRoad:null,onParkingOpen:async(vehicle,refresh)=>{await ensureOptionalLibrary('officeFeatures');if(!current())return;const ownId=state.adminProfile?.is_super_admin?'super-admin':state.adminProfile?.id,loan=(vehicle.loans||[]).find(l=>l.status==='approved'&&!l.actual_return_at&&new Date(l.borrow_at)<=new Date()&&(state.adminProfile?.is_super_admin||l.borrower===ownId));return window.HeycarOfficeFeatures.openQuick({api:apiRequest,isRoot:!!state.adminProfile?.is_super_admin,ownId,initialPlate:vehicle.plate_no,vehicleId:vehicle.id,initialMode:loan?'return':'borrow',onLoan:l=>{const old=(state.data.vehicle_loans||[]).find(x=>x.id===l.id);if(old)Object.assign(old,l);else (state.data.vehicle_loans ||= []).unshift(l);void refresh();},onClose:refresh});},onPrinter:adminCan('mailManagement')?openOfficeMail:null,onStatus:availability=>apiRequest('office_space_status',{availability}),onBoard:adminCan('boardManagement')?()=>document.querySelector('[data-admin-view=boardManagement]')?.click():null,onCalendar:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-calendar')?.scrollIntoView({block:'start',behavior:'smooth'});},onAnnouncements:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-notice-board')?.scrollIntoView({block:'start',behavior:'smooth'});},identity:'admin:'+me,canEdit:shared.can_edit===true,onChat:id=>{void openAdminStaffConversation(id);}});if(!current())controller?.dispose();else{officeSpaceController=controller;fitOfficeSpacePage();}
     }catch(error){if(!current())return;root.innerHTML='<p class="office-loading">辦公室載入失敗，請點選空間重試。</p>';officeSpaceHost=null;}
   }
   function adminHome() {
@@ -6392,7 +6398,7 @@
       ["mealOrdering","訂購便當","🍱",""],["navigationManagement","排序管理","↕","super"],
       ["storage", "儲存空間", "💾", "storage"],
       ["trafficMonitor", "流量監測", "📈", "super"],
-      ["satelliteMonitor", "衛星犬監測", "📍", "super"],
+      ["satelliteMonitor", "衛星犬監測", "📍", "satelliteMonitor"],
       ["mailManagement", "寄信管理", "📮", "mailManagement"],
       ["bom", "BOM表", "🧩", "bom"],
       ["announcements", "公告管理", "📢", "announcements"],
@@ -6682,7 +6688,7 @@
     const catalog = adminPermissionCatalog();
     return `
       <div class="section-head"><div><h2>員工管理</h2><small>管理員工、部門、職稱與功能權限</small></div><button class="primary-btn" data-modal="adminUser">新增員工</button></div>
-      <div class="staff-management-tabs"><button class="ghost-btn" data-staff-tab="employees" aria-pressed="true">員工管理</button><button class="ghost-btn" data-staff-tab="departments" aria-pressed="false">部門管理</button><button class="ghost-btn" data-staff-tab="notifications" aria-pressed="false">通知管理</button></div><section id="staffDepartmentsRoot" hidden></section><section id="staffNotificationsRoot" hidden></section><section data-staff-employees>
+      <div class="staff-management-tabs"><button class="ghost-btn" data-staff-tab="employees" aria-pressed="true">員工管理</button><button class="ghost-btn" data-staff-tab="departments" aria-pressed="false">部門管理</button><button class="ghost-btn" data-staff-tab="notifications" aria-pressed="false">通知管理</button><button class="ghost-btn" data-staff-tab="permissions" aria-pressed="false">權限清單</button></div><section id="staffPermissionsRoot" hidden>${permissionDirectory()}</section><section id="staffDepartmentsRoot" hidden></section><section id="staffNotificationsRoot" hidden></section><section data-staff-employees>
       <div class="access-card-grid">
         ${users.length ? users.map((item) => {
           const department=(state.data.staff_departments||[]).find(row=>row.id===item.department_id),title=(state.data.staff_job_titles||[]).find(row=>row.id===item.job_title_id);
@@ -6761,30 +6767,35 @@
     return text.slice(0, 32);
   }
 
-  function adminPermissionEnabled(permissions, key, departmentName) {
-    if(Object.hasOwn(permissions||{},key))return permissions[key]===true;
-    if(key==="vehicleLoanHistoryAll")return departmentName==="車輛事業部";
-    if(key==="maintenanceManagement")return ["fleetOperations","calendar","maintenanceNotifications"].some(k=>permissions?.[k]);
-    if(key==="idleManagement")return !!permissions?.fleetOperations;
-    const legacy = {
-      vehicleLoans: "loans",
-      vehicleTypes: "vehicles",
-      serviceRecords: "service_records",
-      maintenanceNotifications: "service_records",
-      bom: "service_records",
-      insuranceCenter: "insurance",
-      insurancePartners: "insurance",
-      announcements: "messages",
-      personalMessages: "messages",
-      feedbacks: "messages",
-      marquee: "messages",
-      emergencyEvents: "messages",
-      driverHelperArticles: "messages",
-      loginSlogans: "messages",
+  function adminPermissionEnabled(permissions, permission, departmentName) {
+    permissions ||= {};
+    if(permission==="vehicleLoanHistoryAll"&&!Object.hasOwn(permissions,permission))return departmentName==="車輛事業部";
+    if(permission==="fleetOperations"&&(permissions.maintenanceManagement||permissions.idleManagement))return true;
+    if(Object.hasOwn(permissions,permission))return permissions[permission]===true;
+    const aliases = {
+      maintenanceManagement:["fleetOperations","calendar","maintenanceNotifications"],
+      idleManagement:["fleetOperations"],
+      vehicleLoans: ["loans"],
+      vehicleTypes: ["vehicles"],
+      serviceRecords: ["service_records"],
+      maintenanceNotifications: ["service_records"],
+      bom: ["service_records"],
+      insuranceCenter: ["insurance"],
+      insurancePartners: ["insurance"],
+      announcements: ["messages"],
+      personalMessages: ["messages"],
+      feedbacks: ["messages"],
+      marquee: ["messages"],
+      emergencyEvents: ["messages"],
+      driverHelperArticles: ["messages"],
+      loginSlogans: ["messages"],
 
-      payments: "finance"
+      payments: ["finance"],
+      mailManagement: ["messages"],
+      hiringManagement: ["drivers"],
+      dispatchCenter: ["drivers"]
     };
-    return Boolean(permissions?.[legacy[key]]);
+    return Boolean((aliases[permission] || []).some((key) => permissions[key]));
   }
 
   function activeKeyAccessCode() {
@@ -9410,7 +9421,7 @@
 
 
   function adminUserForm(item) {
-    const permissions = item.permissions || { drivers: true, vehicles: true, loans: true, service_records: true, messages: true, finance: true, insurance: false };
+    const permissions = item.permissions || Object.fromEntries(adminPermissionCatalog().filter(([key])=>!["vehicleLoanHistoryAll","driverOffboardingApprove"].includes(key)).map(([key])=>[key,true]));
     const departmentName = (state.data.staff_departments || []).find(row => row.id === item.department_id)?.name;
     const permissionSections = [...new Set(adminPermissionCatalog().map(([, , group]) => group).filter(group => group !== "員工首頁"))].map((department) => {
       const items = adminPermissionCatalog().filter(([, , group]) => group === department).map(([key,label]) => [key,label]);

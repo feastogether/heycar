@@ -103,3 +103,13 @@ body:has(.admin-shell) .modal-actions>.error{flex:1 1 100%;margin:0}
  .vehicle-editor-modal .modal-actions{padding:8px 12px;gap:6px;flex-wrap:wrap}
  .vehicle-editor-modal .modal-actions button{white-space:normal}
 }
+
+.staff-permission-reference{padding:12px 15px;margin:10px 0;border:1px solid #dde4eb;background:#fff;border-radius:10px}
+.staff-permission-reference h3{margin:0 0 7px;font-size:15px}
+.staff-permission-reference ul{margin:0;padding-inline-start:20px;line-height:1.65;font-size:13px}
+.staff-permission-table{overflow:auto;border:1px solid #dde4eb;border-radius:10px;background:white}
+.staff-permission-table table{width:100%;border-collapse:collapse}
+.staff-permission-table th,.staff-permission-table td{padding:8px 10px;text-align:left;white-space:nowrap;border-bottom:1px solid #eef1f4;font-size:13px}
+.staff-permission-table thead{background:#f1f5f8}
+.staff-permission-table tbody tr:nth-child(even){background:#f8fafb}
+.staff-management-tabs{flex-wrap:wrap}

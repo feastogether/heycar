@@ -3,9 +3,9 @@ import * as T from './vendor/office-three.mjs';
 // All geometry and textures are local. Vehicle occupancy comes from the loan service.
 export function createParking(scene,{vehicles=[],feature,removeFeature,request}){
  const root=new T.Group();root.position.x=-3;scene.add(root);let resources=[],keys=[],rows=[],plateMeshes=[];
- const mobile=window.matchMedia('(max-width: 760px)');
- const syncPlates=()=>{for(const mesh of plateMeshes)mesh.visible=!mobile.matches;request();};
- mobile.addEventListener('change',syncPlates);
+ const mobile=matchMedia('(max-width: 760px)');
+ const resizePlates=()=>{const scale=mobile.matches?.72:1;for(const plate of plateMeshes)plate.scale.set(scale,scale,1);request();};
+ mobile.addEventListener('change',resizePlates);
  const material=(color,extra={})=>{const m=new T.MeshStandardMaterial({color,roughness:.65,...extra});resources.push(m);return m;};
  function block(parent,w,h,d,x,y,z,m,r=.04){const geo=new T.RoundedBoxGeometry(w,h,d,2,Math.min(r,w/3,h/3,d/3)),mesh=new T.Mesh(geo,m);resources.push(geo);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;}
  function texture(text,bg,fg,w=512,h=128){const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=fg;ctx.font='bold 65px sans-serif';ctx.fillText(text, w/2,h/2,w-24);const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;resources.push(t);return material('#ffffff',{map:t});}
@@ -21,9 +21,7 @@ export function createParking(scene,{vehicles=[],feature,removeFeature,request})
   for(const x of [-.815,.815])for(const z of [-.62,.1])block(g,.024,.035,.18,x,.87,z,chrome,.01);
   block(g,1.4,.15,.12,0,.4,1.48,chrome);block(g,.56,.2,.025,0,.62,1.525,rubber,.02);
   const head=material('#fff8cf',{emissive:'#f7dc9e',emissiveIntensity:.35});for(const x of [-.57,.57]){block(g,.28,.17,.03,x,.7,1.51,head,.035);block(g,.22,.18,.035,x,.68,-1.51,material('#b84940'),.03);block(g,.15,.1,.2,x*1.5,1.04,.45,paint,.035);}
-  const plate=block(g,.65,.17,.018,0,.39,1.557,texture(v.plate_no,'#f5f3e9','#25343e'),.004);
-  plate.visible=!mobile.matches;
-  plateMeshes.push(plate);
+  plateMeshes.push(block(g,.65,.17,.018,0,.39,1.557,texture(v.plate_no,'#f5f3e9','#25343e'),.004));
   return body;
  }
  function clear(){for(const key of keys)removeFeature(key);keys=[];plateMeshes=[];root.clear();for(const r of resources)r.dispose();resources=[];}
@@ -45,7 +43,7 @@ export function createParking(scene,{vehicles=[],feature,removeFeature,request})
    feature(key,hit,[-9.55,.16,z],v.plate_no+' · '+status,{plate:v.plate_no,status});
    keys.push(key);rows.push({slot:i+1,vehicle_id:v.id,plate_no:v.plate_no,parked:!current,borrower:current?.name||'',reserved:!!v.loans?.length});
    block(group,.36,.03,1.62,-6.55,.033,0,line,.009);
-  }request();
+  }resizePlates();
  }
- update(vehicles);return {setVisible:value=>{root.visible=value;},update,info:()=>rows,dispose(){mobile.removeEventListener('change',syncPlates);clear();root.removeFromParent();}};
+ update(vehicles);return {setVisible:value=>{root.visible=value;},update,info:()=>rows,dispose(){mobile.removeEventListener('change',resizePlates);clear();root.removeFromParent();}};
 }

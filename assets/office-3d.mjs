@@ -124,23 +124,18 @@ export async function mount(root,options={}){
  const button=(attr,text,k='',cls='')=>'<button type="button" '+attr+' class="'+cls+'">'+(k?icon(k):'')+text+'</button>';
  root.innerHTML='<section class="office3d-shell"><header class="o-head"><div class="o-brand"><img src="./assets/heycar-icon.svg" alt="">HEYCAR</div><div class="o-heading"><h1>我們的辦公室</h1><small>以座位，連結每一位夥伴</small></div><span class="o-design-tag">互動辦公室</span>'+(options.onClose?button('data-o-close aria-label="關閉辦公室"','','close','o-icon'):'')+'</header><nav class="o-toolbar" aria-label="辦公室操作">'+button('data-o-view="overview" aria-pressed="true"','全景','overview')+button('data-o-view="parking" aria-pressed="false"','停車')+button('data-o-view="huaxin" aria-pressed="false"','華信')+button('data-o-view="fuzhong" aria-pressed="false"','府中')+button('data-o-view="plan" aria-pressed="false"','平面','plan')+button('data-o-mine','我的座位','seat')+(me?button('data-o-my-desk hidden','桌面'):'')+(options.onStatus&&me?button('data-o-my-status','我的狀態'):'')+(shared?button('data-o-refresh aria-label="重新整理座位表"','','refresh','o-icon'):'')+'<span class="o-divider"></span>'+button('data-o-zoom="in" aria-label="放大"','','plus','o-icon')+button('data-o-zoom="out" aria-label="縮小"','','minus','o-icon')+'<span class="o-spacer"></span>'+(options.canEdit?button('data-o-seats','座位','list','o-mobile-seats'):'')+(options.canEdit?button('data-o-edit aria-pressed="false"','編輯座位','edit')+button('data-o-save disabled','儲存','save','o-primary'):'')+'<select data-o-light aria-label="燈光風格"><option value="day">日光</option><option value="warm">暖光</option><option value="evening">夜間</option></select>'+(options.canEdit?button('data-o-export','匯出'):'')+(options.canEdit?button('data-o-import','匯入'):'')+'<input class="o-file" type="file" accept="application/json,.json" data-o-file></nav><div class="o-main"><div class="o-stage"><div class="o-labels"></div><div class="o-overlay"><strong data-o-view-label>辦公室全景</strong><span>24 席 · 含府中辦公室</span></div><div class="o-bottom"><span>比例待確認 · 右側兩間獨立辦公室</span><span class="o-status" role="status">'+esc(loadError||'拖曳旋轉 · 滾輪縮放')+'</span></div></div><aside class="o-sidebar" aria-label="座位配置"><div class="o-side-heading"><h2>座位配置</h2><span data-o-count></span></div><div class="o-selection" data-o-detail></div><div data-o-seat-list></div></aside></div></section>';
  const shell=root.querySelector('.office3d-shell'),stage=root.querySelector('.o-stage'),status=root.querySelector('.o-status'),detail=root.querySelector('[data-o-detail]');
- const road=document.createElement('section');
- road.className='o-highway';
- road.setAttribute('aria-label','行駛中');
- road.innerHTML='<strong>行駛中</strong><div class="o-highway-lane" tabindex="0" aria-label="行駛車輛"><span>載入中</span></div>';
- const roadLane=road.querySelector('.o-highway-lane');
- const roadCar='<svg viewBox="0 0 36 18" aria-hidden="true"><path fill="currentColor" d="M2 8h4l5-6h12l7 6h3l2 3v4H1v-4z"/><path fill="#d4e4ed" d="m9 8 4-4h8l5 4z"/><circle cx="8" cy="14" r="3" fill="#151e25"/><circle cx="28" cy="14" r="3" fill="#151e25"/></svg>';
- let roadPending=false;
+ let roadRows=[],roadPending=false;
  async function refreshRoad(){
   if(dead||document.hidden||roadPending||!options.onLoadRoad)return;
   roadPending=true;
   try{
-   const {drivers=[],configured}=await options.onLoadRoad();
+   const {drivers=[]}=await options.onLoadRoad();
    if(dead)return;
-   roadLane.innerHTML=drivers.length?drivers.map(({name})=>'<span class="o-highway-car">'+roadCar+'<b>'+esc(name)+'</b></span>').join(''):'<span>'+(configured?'目前沒有車輛行駛':'衛星監測未設定')+'</span>';
-  }catch{if(!dead)roadLane.textContent='行駛狀態暫無資料';}finally{roadPending=false;}
+   roadRows=drivers;
+   scene?.updateHighway(roadRows);
+  }catch{if(!dead)say('行駛狀態暫無資料');}finally{roadPending=false;}
  }
- if(options.onLoadRoad){stage.prepend(road);void refreshRoad();}
+ if(options.onLoadRoad)void refreshRoad();
  const roadTimer=options.onLoadRoad?setInterval(refreshRoad,5*60_000):null;
  document.addEventListener('visibilitychange',refreshRoad,{signal:abort.signal});
  if(!options.canEdit){shell.classList.add('o-viewer');const sidebar=root.querySelector('.o-sidebar');sidebar.inert=true;sidebar.setAttribute('aria-hidden','true');}
@@ -256,6 +251,6 @@ export async function mount(root,options={}){
  const deskTimer=setInterval(checkDeskDay,60000);
  document.addEventListener('visibilitychange',checkDeskDay,{signal:abort.signal});
  syncNames();list();renderDetail();refreshDesk();observer=new MutationObserver(()=>{if(!root.isConnected)dispose();});observer.observe(document.body,{childList:true,subtree:true});
- try{const {createScene}=await import('./office-3d-scene.mjs?v=20261211-office-road1');if(dead)return{dispose};scene=createScene(stage,{seats,people,announcements:options.announcements||[],calendar:options.calendar||[],lampIsOn,onLampChange:rememberLamp,onFeature:openFeature,onDesk:openDesk,onPerson:id=>{const personId=seats.find(seat=>seat.id===id)?.person_id;if(personId)openFeature('person',personId);},onSeat:id=>{choose(id);if(options.canEdit&&innerWidth<761)shell.classList.add('o-show-seats');},onError:fail});scene.select(selected);refreshDesk();void refreshParking();void refreshAvailability();const own=seats.find(s=>s.person_id===me);if(own)choose(own.id);}catch(e){fail('請使用支援 WebGL 2 的瀏覽器，或開啟硬體加速。');console.warn('Office 3D unavailable:',e.message);}
+ try{const {createScene}=await import('./office-3d-scene.mjs?v=20261211-road3d');if(dead)return{dispose};scene=createScene(stage,{seats,people,showHighway:!!options.onLoadRoad,announcements:options.announcements||[],calendar:options.calendar||[],lampIsOn,onLampChange:rememberLamp,onFeature:openFeature,onDesk:openDesk,onPerson:id=>{const personId=seats.find(seat=>seat.id===id)?.person_id;if(personId)openFeature('person',personId);},onSeat:id=>{choose(id);if(options.canEdit&&innerWidth<761)shell.classList.add('o-show-seats');},onError:fail});scene.select(selected);scene.updateHighway(roadRows);refreshDesk();void refreshParking();void refreshAvailability();const own=seats.find(s=>s.person_id===me);if(own)choose(own.id);}catch(e){fail('請使用支援 WebGL 2 的瀏覽器，或開啟硬體加速。');console.warn('Office 3D unavailable:',e.message);}
  return {dispose,close,refreshParking,hasUnsavedChanges:()=>!dead&&(dirty||saving),getLayout:()=>clone({version:layoutVersion,seats}),getSceneInfo:()=>scene?.info()};
 }
