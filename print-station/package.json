@@ -1,6 +1,6 @@
 {
   "name": "heycar-label-station",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "HEYCAR 寄件標籤背景列印站",
   "main": "main.cjs",
@@ -20,7 +20,8 @@
       "*.html",
       "*.css",
       "*.js",
-      "*.png"
+      "*.png",
+      {"from":"../assets","to":".","filter":["mail-sticker.js"]}
     ],
     "win": {
       "target": "nsis",
