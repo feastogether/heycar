@@ -7,7 +7,7 @@ export function officeClockParts(now=new Date()){
 }
 
 // Geometry follows the supplied sketch; these are editable design units, not a survey.
-export function createScene(host,{seats,people=[],announcements=[],calendar=[],parking=[],onFeature,onDesk,onSeat,onPerson,onReady,onError}){
+export function createScene(host,{seats,people=[],announcements=[],calendar=[],parking=[],lampIsOn=()=>true,onLampChange,onFeature,onDesk,onSeat,onPerson,onReady,onError}){
  const scene=new T.Scene();scene.background=new T.Color('#dce1df');
  const camera=new T.PerspectiveCamera(42,1,.05,100);camera.position.set(14,18,24);
  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});
@@ -180,7 +180,8 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   const lampX=.61,lampZ=.10;
   cylinder(g,.095,.027,lampX,.804,lampZ,dark);
   cylinder(g,.017,.29,lampX,.958,lampZ,steel);
-  const shade=new T.Mesh(new T.CylinderGeometry(.115,.155,.17,24),lampShadeOn);
+  const on=lampIsOn(seat.id);
+  const shade=new T.Mesh(new T.CylinderGeometry(.115,.155,.17,24),on?lampShadeOn:lampShadeOff);
   shade.position.set(lampX,1.167,lampZ);
   shade.castShadow=true;
   shade.userData={deskAction:'lamp',seatId:seat.id};
@@ -189,7 +190,8 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   const pool=new T.Mesh(new T.BoxGeometry(.38,.001,.34),lampPoolMaterial);
   pool.position.set(lampX-.055,.79,lampZ);
   g.add(pool);
-  lamps.set(seat.id,{shade,pool,on:true});
+  pool.visible=on;
+  lamps.set(seat.id,{shade,pool,on});
   }
   const chair=new T.Group();chair.position.z=executive?.95:.76;chair.userData.seatId=seat.id;chairs.set(seat.id,chair);g.add(chair);cylinder(chair,.055,.42,0,.25,0,steel);rounded(chair,executive?.6:.5,.1,executive?.54:.47,0,.49,0,chairMat,.035);rounded(chair,executive?.6:.48,executive?.72:.46,.08,0,executive?.9:.76,.25,chairMat,.035);for(const x of [-.29,.29]){beam(chair,[x,.5,.1],[x,.7,.1],.018,steel);rounded(chair,.045,.035,.3,x,.72,.04,dark,.012);}for(let i=0;i<5;i++){const leg=box(chair,.035,.035,.3,0,.07,.13,steel);leg.rotation.y=i*Math.PI*2/5;leg.position.set(Math.sin(i*Math.PI*2/5)*.14,.07,Math.cos(i*Math.PI*2/5)*.14);}
   for(let i=0;i<5;i++){const angle=i*Math.PI*2/5,caster=new T.Group();caster.position.set(Math.sin(angle)*.285,.04,Math.cos(angle)*.285);caster.rotation.y=angle;chair.add(caster);box(caster,.018,.055,.03,0,.025,0,steel);for(const x of [-.02,.02]){const wheel=cylinder(caster,.035,.021,x,0,0,dark);wheel.rotation.z=Math.PI/2;}}
@@ -235,6 +237,7 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   lamp.on=!lamp.on;
   lamp.shade.material=lamp.on?lampShadeOn:lampShadeOff;
   lamp.pool.visible=lamp.on;
+  onLampChange?.(id,lamp.on);
   request();
  }
  function select(id,paint=true){selected=id;const s=seats.find(s=>s.id===id);halo.visible=!!s;if(s){const p=groups.get(s.id).localToWorld(new T.Vector3(0,.02,s.zone==='E'?.95:.76));halo.position.copy(p);}for(const [key,l]of labels)l.classList.toggle('is-selected',key===id);if(paint)request();}
