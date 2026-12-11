@@ -38,7 +38,7 @@ export function createParking(scene,{vehicles=[],feature,removeFeature,request})
    const status=current?current.name+' 借用中':pending?'已返還，待確認':v.loans?.length?'已有預約':'可借用';
    feature(key,hit,[-12.25,0,z],v.plate_no+' · '+status,{slot:i+1,plate:v.plate_no,status});
    keys.push(key);rows.push({slot:i+1,vehicle_id:v.id,plate_no:v.plate_no,parked:!current,borrower:current?.name||'',reserved:!!v.loans?.length});
-   const plate=block(group,1.52,.012,.32,-10.94,.046,0,texture(v.plate_no,'#425651','#fffaf0'),.003);
+   const plate=block(group,2.12,.014,.53,-10.92,.052,0,texture(v.plate_no,'#fff6da','#101c18'),.003);
    plate.rotation.y=Math.PI/2;
   }request();
  }

@@ -110,3 +110,16 @@
 
 .o-stage:not([data-o-scene-mode="plan"]) .o-seat-label.is-occupied{width:26px;height:26px;min-height:26px}
 .o-stage:not([data-o-scene-mode="plan"]) .o-seat-label.is-occupied .o-avatar-fallback{width:19px;height:19px}
+
+.o-stage .o-parking-card{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;gap:3px 8px;
+ min-height:54px;padding:7px 10px;border-color:#899d8e;background:#fffefa;
+ color:#142923;text-align:left;
+}
+.o-parking-card strong{grid-row:1;grid-column:1/-1;font-size:19px;line-height:1.15;white-space:nowrap;font-weight:800}
+.o-parking-card small{grid-row:2;grid-column:2;align-self:center}
+.o-parking-card span{grid-row:2;grid-column:1}
+.o-parking-rack{grid-auto-columns:minmax(150px,1fr);background:#eaf0eb;box-shadow:0 3px 14px #162b2240}
+@media(max-width:480px){.o-parking-card strong{font-size:17px}.o-parking-rack{grid-auto-columns:minmax(140px,1fr)}}
+
+.o-stage .o-world-feature[hidden]{display:none}
