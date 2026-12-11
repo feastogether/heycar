@@ -18,7 +18,7 @@ import { createDriverReportingHandler } from "./driver-reporting.mjs";
 import { createEmployeeWorkflowHandler } from "./employee-workflow.mjs";
 import { createOnboardingHandler } from "./onboarding-workflow.mjs";
 import { createInspectionHandler } from "./vehicle-inspections.mjs";
-import {createLoanActionHandler,vehicleLoanPendingCount} from "./vehicle-loans.mjs";
+import {createLoanActionHandler,loadVehicleLoans,vehicleLoanHistoryPermission,withVehicleLoanHistoryPermission,vehicleLoanPendingCount} from "./vehicle-loans.mjs";
 
 const cors = {
   "Access-Control-Allow-Origin": "https://heycar.airvan.workers.dev",
@@ -432,14 +432,10 @@ async function loadAdminData(session: Record<string, unknown>, scope = "all", di
       result.admin_chat_groups = await loadAdminChatGroups(myChatId);
       return;
     }
-    if (table === "vehicle_loans" && !session.is_super_admin) {
-      const { data, error } = await db
-        .from("vehicle_loans")
-        .select("*")
-        .neq("status", "completed")
-        .order("borrow_at", { ascending: true });
-      if (error) throw error;
-      result[table] = data || [];
+    if (table === "vehicle_loans") {
+      const { history, occupancy } = await loadVehicleLoans(db,session,adminCan);
+      result[table] = history;
+      result.vehicle_loan_occupancy = occupancy;
       return;
     }
     // Work-order entry may read BOM choices without granting BOM management writes.
@@ -506,10 +502,12 @@ async function loadAdminData(session: Record<string, unknown>, scope = "all", di
 }
 
 async function effectiveStaffPermissions(profile:Record<string,unknown>) {
-  if(profile.permission_mode!=="department")return profile.permissions||{};
-  if(!profile.department_id)return {};
-  const {data,error}=await db.from('staff_departments').select('permissions').eq('id',profile.department_id).is('deleted_at',null).maybeSingle();if(error)throw error;
-  return data?.permissions||{};
+  const inherits = profile.permission_mode === "department";
+  const personal = (profile.permissions || {}) as Record<string, boolean>;
+  if(!profile.department_id || (!inherits && Object.hasOwn(personal,vehicleLoanHistoryPermission)))return inherits ? {} : personal;
+  const {data,error}=await db.from('staff_departments').select('name,permissions').eq('id',profile.department_id).is('deleted_at',null).maybeSingle();if(error)throw error;
+  const permissions = inherits ? data?.permissions || {} : personal;
+  return withVehicleLoanHistoryPermission(permissions,data?.name);
 }
 const adminPermissionProfiles = new WeakMap<object, Promise<Record<string, unknown> | null>>();
 

@@ -51,7 +51,8 @@
     bomSearch: "",
     bomSupplierFilter: "",
     bomStatusFilter: "",
-    loanStatusFilter: "",
+    loanStatusFilter: "all",
+    loanHistoryScope: "",
     messageReadFilter: "unread",
     storageFiles: [],
     storageUsedBytes: 0,
@@ -138,7 +139,7 @@
       officeFeatures:["HeycarOfficeFeatures","./assets/office-features.js?v=20261210-parking1"],
       serviceManagement:["HeycarServiceManagement","./assets/service-management.js?v=20261206-1"],
       offboarding:["HeycarOffboarding","./assets/driver-offboarding.js?v=20261201-1"],
-      staff:["HeycarStaffManagement","./assets/staff-management.js?v=20261126-1"],
+      staff:["HeycarStaffManagement","./assets/staff-management.js?v=20261211-loan-history1"],
       notifications:["HeycarStaffNotifications","./assets/staff-notifications.js?v=20261201-1"],
       office:["HeycarOfficeTodos","./assets/office-todos.js?v=20261121-4"],
       payments:["HeycarPayments","./assets/admin-payments.js?v=20261206-1"],
@@ -343,6 +344,7 @@
     insurance_requests: [],
     admin_users: [],
     vehicle_loans: [],
+    vehicle_loan_occupancy: [],
     vehicle_service_records: [],
     feedbacks: [],
     driver_links: [],
@@ -2068,7 +2070,7 @@
     catch(error){inspectionSummaryAt=Date.now();inspectionSummarySession=token;}
     finally {inspectionSummaryLoading=false;}
   }
-  function adminNavPending(key){if(key==='feedbacks')return state.feedbackPending??(state.data.feedbacks||[]).filter(row=>!row.admin_reply).length;if(key==='vehicleLoans')return state.loanPending??(state.data.vehicle_loans||[]).filter(row=>['pending_approval','return_pending'].includes(row.status)).length;return 0;}
+  function adminNavPending(key){if(key==='feedbacks')return state.feedbackPending??(state.data.feedbacks||[]).filter(row=>!row.admin_reply).length;if(key==='vehicleLoans')return state.loanPending??(adminCan('vehicleLoans')?vehicleLoanOccupancy().filter(row=>['pending_approval','return_pending'].includes(row.status)).length:0);return 0;}
   function benefitsPlaceholder(){return '<div id="benefitsRoot"></div>';}
   document.addEventListener("click",event=>{const b=event.target.closest("[data-service-photos]");if(b)window.HeycarBenefits.showPhotos({api:apiRequest,referenceId:b.dataset.servicePhotos,title:"保養完成照片"});});
   function mountBenefits(admin,mode){const root=document.getElementById("benefitsRoot");window.HeycarBenefits?.mount(root,{api:apiRequest,admin,mode,drivers:state.data.drivers||[],confirm:showConfirm});if(mode==="equipment")window.HeycarEquipmentTools?.mount(root,{api:apiRequest,admin,driverId:state.user?.id,confirm:showConfirm,refresh:()=>root.querySelector("[data-benefit-refresh]")?.click()});}
@@ -5723,7 +5725,7 @@
   adminNavDepartments.find(([, keys]) => keys.includes("marquee"))?.[1].push("loginSlogans");
 
   function adminPermissionCatalog() {
-    return [["driverOffboardingApprove","退隊車輛部核准／結案","下線管理"],["internalAnnouncements", "內部公告發布", "員工首頁"], ["internalCalendar", "員工行事曆編輯", "員工首頁"], ...adminNavDepartments.flatMap(([department, keys]) =>
+    return [["vehicleLoanHistoryAll","查看全部車輛租借紀錄","行控中心"],["driverOffboardingApprove","退隊車輛部核准／結案","下線管理"],["internalAnnouncements", "內部公告發布", "員工首頁"], ["internalCalendar", "員工行事曆編輯", "員工首頁"], ...adminNavDepartments.flatMap(([department, keys]) =>
       keys
         .filter((key) => !["home", "mealOrdering", "navigationManagement", "adminUsers", "loginHistory", "trafficMonitor", "satelliteMonitor"].includes(key))
         .map((key) => [key, adminNavLabels[key] || key, department])
@@ -6142,8 +6144,8 @@
   async function mountOfficeSpacePage(){
     const root=document.getElementById('officeSpacePage');if(!state.admin||state.adminView!=='officeSpace'||!root||officeSpaceHost===root)return;
     disposeOfficeSpace();officeSpaceHost=root;const mountId=officeSpaceMountId,current=()=>officeSpaceHost===root&&root.isConnected&&state.admin&&state.adminView==='officeSpace'&&officeSpaceMountId===mountId;let controller;fitOfficeSpacePage();
-    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261211-fuzhong1';document.head.append(link);}
-      const {mount}=await import('./assets/office-3d.mjs?v=20261211-fuzhong1');if(!current())return;await ensureAdminWorkspaceData('home');if(!current())return;
+    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261211-office-loans1';document.head.append(link);}
+      const {mount}=await import('./assets/office-3d.mjs?v=20261211-office-loans1');if(!current())return;await ensureAdminWorkspaceData('home');if(!current())return;
       const shared=await apiRequest('office_space_load');if(!current())return;
       const people=(state.data.admin_users||[]).filter(p=>p.active!==false).map(p=>({id:p.id,name:p.name,avatar_url:avatarProfiles.find(a=>a.actor_id===p.id&&a.actor_type==='admin')?.avatar_url||p.avatar_url||''})),me=currentAdminChatId();if(!people.some(p=>p.id===me))people.unshift({id:me,name:currentAdminChatName(),avatar_url:avatarProfiles.find(a=>a.actor_id===me&&a.actor_type==='admin')?.avatar_url||state.adminProfile?.avatar_url||(me==='super-admin'?'./assets/heycar-afide-logo.png':'')});
       const sharedPeople=(shared.people||[]).map(p=>({...p,active:true,avatar_url:people.find(x=>x.id===p.id)?.avatar_url||''}));for(const p of people)if(!sharedPeople.some(x=>x.id===p.id))sharedPeople.push(p);
@@ -6653,7 +6655,7 @@
         ${users.length ? users.map((item) => {
           const department=(state.data.staff_departments||[]).find(row=>row.id===item.department_id),title=(state.data.staff_job_titles||[]).find(row=>row.id===item.job_title_id);
           const permissions = item.permission_mode==='department'?(department?.permissions||{}):item.permissions || {};
-          const enabled = catalog.filter(([key]) => adminPermissionEnabled(permissions, key));
+          const enabled = catalog.filter(([key]) => adminPermissionEnabled(permissions, key, department?.name));
           return `<article class="access-card">
             ${staffAvatar(item)}
             <div class="access-card-body">
@@ -6727,8 +6729,9 @@
     return text.slice(0, 32);
   }
 
-  function adminPermissionEnabled(permissions, key) {
+  function adminPermissionEnabled(permissions, key, departmentName) {
     if(Object.hasOwn(permissions||{},key))return permissions[key]===true;
+    if(key==="vehicleLoanHistoryAll")return departmentName==="車輛事業部";
     if(key==="maintenanceManagement")return ["fleetOperations","calendar","maintenanceNotifications"].some(k=>permissions?.[k]);
     if(key==="idleManagement")return !!permissions?.fleetOperations;
     const legacy = {
@@ -6783,8 +6786,11 @@
   function adminVehicleLoans() {
     const search = String(state.loanSearch || "").trim().toUpperCase();
     const date = String(state.loanDateFilter || "");
-    const items = [...(state.data.vehicle_loans || [])]
-      .filter((item) => state.loanStatusFilter ? item.status === state.loanStatusFilter : item.status !== "completed")
+    const canReadAll = adminCan("vehicleLoanHistoryAll");
+    const showAll = canReadAll && state.loanHistoryScope !== "own";
+    const items = (state.data.vehicle_loans || [])
+      .filter((item) => showAll || (state.adminProfile?.is_super_admin ? !item.requested_by_admin_id : item.requested_by_admin_id === state.adminProfile?.id))
+      .filter((item) => state.loanStatusFilter === "all" || (state.loanStatusFilter ? item.status === state.loanStatusFilter : item.status !== "completed"))
       .filter((item) => !search || [
         item.plate_no,
         item.requested_by_name,
@@ -6794,7 +6800,7 @@
       ].join(" ").toUpperCase().includes(search))
       .filter((item) => !date || loanTouchesDate(item, date))
       .sort((a, b) => String(b.borrow_at || "").localeCompare(String(a.borrow_at || "")));
-    const activeLoans = (state.data.vehicle_loans || [])
+    const activeLoans = vehicleLoanOccupancy()
       .filter((item) => item.status !== "completed")
       .sort((a, b) => String(a.borrow_at || "").localeCompare(String(b.borrow_at || "")));
     const usingLoans = activeLoans.filter((item) => loanUsagePhase(item) === "using");
@@ -6815,16 +6821,20 @@
           </article>`).join("") : `<div class="loan-in-use-empty"><span aria-hidden="true">🚘</span><div><strong>目前沒有車輛借出</strong><small>核准並開始使用的車輛會顯示在這裡</small></div></div>`}
         </div>
       </section></details>
-      <details class="loan-compact-filters" ${search || date || state.loanStatusFilter ? "open" : ""}><summary>篩選租借紀錄</summary>
+      <div class="compact-filter-bar" aria-label="紀錄範圍">
+        <button type="button" class="filter-btn ${!showAll ? "active" : ""}" data-loan-scope="own" aria-pressed="${!showAll}">我的紀錄</button>
+        ${canReadAll ? `<button type="button" class="filter-btn ${showAll ? "active" : ""}" data-loan-scope="all" aria-pressed="${showAll}">全部紀錄</button>` : ""}
+        <button type="button" class="ghost-btn" data-action="refresh-loans">重新整理</button>
+      </div>
       <form id="loanSearchForm" class="loan-filter-panel">
-        <div class="compact-filter-bar">${loanStatuses.map(([value, label]) => `<button type="button" class="filter-btn ${state.loanStatusFilter === value ? "active" : ""}" data-loan-filter="${value}">${label}</button>`).join("")}</div>
+        <div class="compact-filter-bar">${[...loanStatuses,["all","全部狀態"]].map(([value, label]) => `<button type="button" class="filter-btn ${state.loanStatusFilter === value ? "active" : ""}" data-loan-filter="${value}" aria-pressed="${state.loanStatusFilter === value}">${label}</button>`).join("")}</div>
         <div class="loan-search-row">
           <input name="search" value="${escapeHtml(state.loanSearch)}" placeholder="搜尋車牌、申請人、用途或備註">
           <input name="date" type="date" value="${escapeHtml(state.loanDateFilter)}" title="查看指定日期被誰使用">
           <button class="primary-btn">篩選</button>
           <button class="ghost-btn" type="button" data-action="clear-loan-search">清除</button>
         </div>
-      </form></details>
+      </form>
       <div class="loan-list">
         ${items.length ? items.map((item) => `<article class="loan-row ${item.status === "completed" ? "is-muted" : ""}">
           <div class="loan-row-plate"><span class="plate-chip">${escapeHtml(item.plate_no || "-")}</span><span class="status ${loanStatusClass(item.status)}">${escapeHtml(loanStatusText(item.status))}</span></div>
@@ -6878,6 +6888,12 @@
     return "pending";
   }
 
+  function vehicleLoanOccupancy() {
+    const loans = new Map((state.data.vehicle_loan_occupancy || []).map(item => [item.id,item]));
+    for (const item of state.data.vehicle_loans || []) loans.set(item.id,item);
+    return [...loans.values()];
+  }
+
   function loanConflictFor(record, editingId = "") {
     const vehicleId = record.vehicle_id || "";
     const plateNo = normalizedText(record.plate_no);
@@ -6886,7 +6902,7 @@
     if (Number.isNaN(start) || Number.isNaN(end) || (!vehicleId && !plateNo)) return null;
     const normalizedStart = Math.min(start, end);
     const normalizedEnd = Math.max(start, end);
-    return (state.data.vehicle_loans || []).find((loan) => {
+    return vehicleLoanOccupancy().find((loan) => {
       if (loan.id === editingId) return false;
       if (loan.status === "completed") return false;
       const sameVehicle = vehicleId ? loan.vehicle_id === vehicleId : normalizedText(loan.plate_no) === plateNo;
@@ -9340,13 +9356,14 @@
 
   function adminUserForm(item) {
     const permissions = item.permissions || { drivers: true, vehicles: true, loans: true, service_records: true, messages: true, finance: true, insurance: false };
+    const departmentName = (state.data.staff_departments || []).find(row => row.id === item.department_id)?.name;
     const permissionSections = [...new Set(adminPermissionCatalog().map(([, , group]) => group).filter(group => group !== "員工首頁"))].map((department) => {
       const items = adminPermissionCatalog().filter(([, , group]) => group === department).map(([key,label]) => [key,label]);
       if (!items.length) return "";
       return `<div class="permission-section field full">
         <h4>${escapeHtml(department)}</h4>
         <div class="permission-form-grid">
-          ${items.map(([key, label]) => checkbox(`permission_${key}`, label, adminPermissionEnabled(permissions, key))).join("")}
+          ${items.map(([key, label]) => checkbox(`permission_${key}`, label, adminPermissionEnabled(permissions, key, departmentName))).join("")}
         </div>
       </div>`;
     }).join("");
@@ -9358,7 +9375,7 @@
       + select("department_id","部門",item.department_id||"",[["","未分部門"],...(state.data.staff_departments||[]).filter(row=>!row.deleted_at).map(row=>[row.id,row.name])])
       + select("job_title_id","職稱",item.job_title_id||"",[["","未設職稱"],...(state.data.staff_job_titles||[]).filter(row=>!row.deleted_at&&row.department_id===item.department_id).map(row=>[row.id,row.name])])
       + select("permission_mode","權限來源",item.permission_mode||"personal",[["personal","個人設定"],["department","沿用部門權限"]])
-      + `<div class="field"><small>沿用部門後，使用該部門的功能權限；原個人設定會保留。</small></div><div data-staff-personal-permissions class="field full" ${item.permission_mode==='department'?'hidden':''}><div class="form-section-title">功能權限</div>`
+      + `<div class="field"><small>沿用部門後，使用該部門的功能權限；原個人設定會保留。</small></div><div data-staff-personal-permissions ${!Object.hasOwn(permissions,"vehicleLoanHistoryAll") ? "data-loan-history-default" : ""} class="field full" ${item.permission_mode==='department'?'hidden':''}><div class="form-section-title">功能權限</div>`
       + `<div class="permission-section field full"><h4>員工首頁</h4><small>所有內部員工皆可閱讀，以下權限控制發布與編輯。</small><div class="permission-form-grid">${checkbox("permission_internalAnnouncements", "內部公告發布", Boolean(permissions.internalAnnouncements))}${checkbox("permission_internalCalendar", "員工行事曆編輯", Boolean(permissions.internalCalendar))}</div></div>`
       + permissionSections + "</div>";
   }
@@ -11303,6 +11320,7 @@
     if (target.dataset.adminView) {
       if(state.adminView==='officeSpace'&&officeSpaceController?.hasUnsavedChanges()){if(!await officeSpaceController.close())return;disposeOfficeSpace();}
       const navigation=++adminNavigation;
+      if (target.dataset.adminView === "vehicleLoans") workspaceReady.delete("vehicleLoans");
       if (!["home", "driverReporting", "driverRoster", "vehicleInspections", "heyPoints", "equipmentManagement", "boardManagement"].includes(target.dataset.adminView)) {
         try { await withAppLoading("正在載入功能資料", ()=>ensureAdminWorkspaceData(target.dataset.adminView)); }
         catch(error) { await showAlert(error.message || error, "載入失敗，請再試一次"); return; }
@@ -11417,7 +11435,7 @@
     if (target.dataset.action === "clear-loan-search") {
       state.loanSearch = "";
       state.loanDateFilter = "";
-      state.loanStatusFilter = "";
+      state.loanStatusFilter = "all";
       render();
     }
     if (target.dataset.driverFilter) {
@@ -11436,6 +11454,24 @@
     if (target.dataset.loginHistoryPage) await loadLoginHistory(Number(target.dataset.loginHistoryPage));
     if (target.dataset.action === "refresh-login-history") {
       await loadLoginHistory(state.loginHistoryPage || 1);
+    }
+    if (target.dataset.action === "refresh-loans") {
+      target.disabled = true;
+      try {
+        workspaceReady.delete("vehicleLoans");
+        await ensureAdminWorkspaceData("vehicleLoans");
+        render();
+      } catch (error) {
+        await showAlert(error.message, "重新整理失敗");
+      } finally {
+        target.disabled = false;
+      }
+      return;
+    }
+    if (target.dataset.loanScope) {
+      state.loanHistoryScope = target.dataset.loanScope;
+      render();
+      return;
     }
     if (target.dataset.loanFilter !== undefined) {
       state.loanStatusFilter = target.dataset.loanFilter;

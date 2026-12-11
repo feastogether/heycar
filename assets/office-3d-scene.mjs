@@ -1,6 +1,6 @@
 import * as T from './vendor/office-three.mjs';
 import {OrbitControls} from './vendor/office-three.mjs';
-import {createParking} from './office-parking-scene.mjs?v=20261211-fuzhong1';
+import {createParking} from './office-parking-scene.mjs?v=20261211-office-loans1';
 
 export function officeClockParts(now=new Date()){
  return {time:new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now),date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(now).replaceAll('-','/')};
@@ -24,10 +24,7 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
  function cylinder(parent,r,h,x,y,z,m){const o=new T.Mesh(new T.CylinderGeometry(r,r,h,16),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
  function canvasTexture(draw,w=256,h=256){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;textures.push(t);return t;}
  const woodTexture=canvasTexture((ctx,w,h)=>{ctx.fillStyle='#97734d';ctx.fillRect(0,0,w,h);for(let x=0;x<w;x++){const v=Math.sin(x*1.7)*9+Math.sin(x*.17)*7;ctx.fillStyle='rgba('+(80+Math.round(v))+',49,22,.16)';ctx.fillRect(x,0,1,h);} },256,256);wood.map=woodTexture;wood.color.set('#ffffff');wood.needsUpdate=true;
- const parkingPanel=document.createElement('div');
- parkingPanel.className='o-parking-rack';parkingPanel.hidden=true;
- parkingPanel.setAttribute('role','group');parkingPanel.setAttribute('aria-label','公務車格位');
- host.append(parkingPanel);
+ const labelLayer=host.querySelector('.o-labels');
  function feature(kind,mesh,point,title,parkingDetails){
   mesh.userData.feature=kind;pickables.push(mesh);
   const label=document.createElement('button');
@@ -35,11 +32,10 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   label.addEventListener('click',()=>onFeature?.(kind));
   if(parkingDetails){
    label.className='o-parking-card';
-   const slot=document.createElement('small'),plate=document.createElement('strong'),status=document.createElement('span');
-   slot.textContent=String(parkingDetails.slot).padStart(2,'0')+' 車位';
+   const plate=document.createElement('strong'),status=document.createElement('span');
    plate.textContent=parkingDetails.plate;
    status.textContent=parkingDetails.status;
-   label.append(slot,plate,status);parkingPanel.append(label);
+   label.append(plate,status);labelLayer.append(label);
   }else{
    label.className='o-world-feature o-feature-quiet';
    label.textContent=title;host.querySelector('.o-labels').append(label);
@@ -172,6 +168,7 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
  }
  function removeFeature(key){const item=features.get(key);if(item){item.label.remove();features.delete(key);}for(let i=pickables.length-1;i>=0;i--)if(pickables[i].userData.feature===key)pickables.splice(i,1);}
  const officeObjects=scene.children.filter(o=>!o.isLight);
+ const fuzhongObjects=new Set([fuzhong,...seats.filter(seat=>seat.zone==='F').map(seat=>groups.get(seat.id))]);
  const sightBlockers=[];
  for(const object of officeObjects) object.traverse(mesh=>{
   if(mesh.isMesh && !mesh.material.transparent && !mesh.parent?.isGroupFigure) sightBlockers.push(mesh);
@@ -210,7 +207,12 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
    const group=groups.get(seat.id);
    pos=group.localToWorld(new T.Vector3(0,1.48,1.1));target=group.localToWorld(new T.Vector3(0,1,-2));
   }else if(mode==='parking'){
-   target=new T.Vector3(-12,.3,0);pos=new T.Vector3(-21,11,13);
+   const depth=Math.max(12.8,parkingLot.info().length*2.8+.8);
+   target=new T.Vector3(-12.2,.3,0);
+   const distance=Math.max(depth*1.35,depth/(.68*aspect));
+   pos=new T.Vector3(-12.2+distance*.5,distance,aspect<.85?distance*.46:distance*.23);
+  }else if(mode==='huaxin'){
+   target=new T.Vector3(0,.3,0);pos=new T.Vector3(2,Math.max(20,19/aspect),9);
   }else if(mode==='fuzhong'){
    target=new T.Vector3(11,.3,0);pos=new T.Vector3(11,Math.max(11,8.6/aspect),4);
   }else if(mode==='plan'){
@@ -222,9 +224,16 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   tween={from:camera.position.clone(),targetFrom:controls.target.clone(),to:pos,target,start:performance.now(),duration:reduced?0:650};request();
  }
  function positionFeatures(){
-  parkingPanel.hidden=!['overview','parking'].includes(currentMode)||parkingPanel.childElementCount===0;
   for(const [kind,item]of features){
-   if(kind.startsWith('parking:'))continue;
+   if(kind.startsWith('parking:')){
+    const projected=item.point.clone().project(camera);
+    item.label.hidden=!objectVisible(item.mesh)||Math.abs(projected.z)>=1||Math.abs(projected.x)>=1||Math.abs(projected.y)>=1;
+    if(!item.label.hidden){
+     item.label.style.left=((projected.x*.5+.5)*host.clientWidth)+'px';
+     item.label.style.top=((-projected.y*.5+.5)*host.clientHeight)+'px';
+    }
+    continue;
+   }
    // These controls are keyboard shortcuts rather than labels projected onto models.
    item.label.hidden=currentMode==='parking'||currentMode==='fuzhong';
   }
@@ -232,7 +241,13 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
  function paint(){
   frame=0;if(disposed||!host.isConnected)return;
   if(tween){let p=Math.min(1,(performance.now()-tween.start)/Math.max(tween.duration,1));p=1-Math.pow(1-p,3);camera.position.lerpVectors(tween.from,tween.to,p);controls.target.lerpVectors(tween.targetFrom,tween.target,p);controls.update();if(p>=1)tween=null;}
-  const isParking=currentMode==='parking';for(const o of officeObjects)o.visible=!isParking;parkingLot.setVisible(isParking||currentMode==='overview');halo.visible=!isParking&&!!selected;camera.position.y=Math.max(.25,camera.position.y);outerRoomWall.visible=!isParking;ceiling.visible=currentMode==='seat'&&camera.position.y<2.5&&Math.abs(camera.position.x)<6&&Math.abs(camera.position.z)<6.3;renderer.render(scene,camera);
+  const isParking=currentMode==='parking';
+  for(const object of officeObjects){
+   object.visible=!isParking&&(currentMode!=='fuzhong'||fuzhongObjects.has(object))&&(currentMode!=='huaxin'||!fuzhongObjects.has(object));
+  }
+  parkingLot.setVisible(isParking||currentMode==='overview');
+  halo.visible=!!selected&&objectVisible(groups.get(selected));
+  camera.position.y=Math.max(.25,camera.position.y);ceiling.visible=currentMode==='seat'&&camera.position.y<2.5&&Math.abs(camera.position.x)<6&&Math.abs(camera.position.z)<6.3;renderer.render(scene,camera);
   const w=host.clientWidth,h=host.clientHeight,occupied=[];
   const showNames=currentMode!=='seat'&&controls.getPolarAngle()<Math.PI/6;
   const nameBounds=[];
@@ -242,7 +257,7 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
    const label=labels.get(seat.id),name=label.querySelector('small');
    const point=anchor.clone().project(camera);
    const inFrame=point.z<1&&point.z>-1&&Math.abs(point.x)<1&&Math.abs(point.y)<1;
-   const visible=currentMode!=='parking'&&!(currentMode==='seat'&&seat.id===selected)
+   const visible=objectVisible(groups.get(seat.id))&&!(currentMode==='seat'&&seat.id===selected)
     &&(showCodes||seat.person_id||seat.id===selected)&&inFrame&&seatIsClear(anchor);
    label.style.display=visible?'':'none';
    name.hidden=true;
@@ -277,5 +292,5 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   led.material.color.set(color);led.material.emissive.set(color);request();
  }
  setPrinterStatus('unavailable');
- return {updateStatus,setPrinterStatus,updateParking:values=>parkingLot.update(values),toggleLamp,lighting:mode=>{sun.color.set(mode==='warm'?'#ffd4a1':mode==='evening'?'#b2c5ee':'#fff3d0');sun.intensity=mode==='evening'?1.6:3.6;renderer.toneMappingExposure=mode==='evening'?.95:1.2;request();},update,select,labels:show=>{showCodes=show;request();},view:targetView,zoom:factor=>{camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);controls.update();request();},dispose(){disposed=true;parkingLot.dispose();clearInterval(clockTimer);cancelAnimationFrame(frame);abort.abort();resizeObserver.disconnect();controls.dispose();const geo=new Set();scene.traverse(o=>{if(o.geometry)geo.add(o.geometry);});for(const g of geo)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();for(const l of labels.values())l.remove();for(const f of features.values())f.label.remove();parkingPanel.remove();clockAccessible.remove();},info:()=>({mode:currentMode,position:camera.position.toArray(),target:controls.target.toArray(),seats:groups.size,laptops:[...laptops].filter(([,laptop])=>laptop.visible).map(([id])=>id),fuzhongFootprint:footprint,figures:[...figures].filter(([,figure])=>figure.visible).map(([id])=>id),parking:parkingLot.info(),exteriorWindows:2,removedRearWall:true,clock:{text:clockText,position:clockFrame.getWorldPosition(new T.Vector3()).toArray()},copier:{position:copier.position.toArray(),replacedCabinet:'C01'},chairs:[...chairs].map(([id,chair])=>({id,position:chair.getWorldPosition(new T.Vector3()).toArray()})),ceiling:ceiling.visible,animating:!!tween,lastPick,deskTargets:pickables.filter(o=>o.userData.deskAction).map(o=>{const p=o.getWorldPosition(new T.Vector3()).project(camera);return {id:o.userData.seatId,action:o.userData.deskAction,x:(p.x*.5+.5)*host.clientWidth,y:(-p.y*.5+.5)*host.clientHeight};}),lamps:[...lamps].map(([id,l])=>({id,on:l.on}))})};
+ return {updateStatus,setPrinterStatus,updateParking:values=>parkingLot.update(values),toggleLamp,lighting:mode=>{sun.color.set(mode==='warm'?'#ffd4a1':mode==='evening'?'#b2c5ee':'#fff3d0');sun.intensity=mode==='evening'?1.6:3.6;renderer.toneMappingExposure=mode==='evening'?.95:1.2;request();},update,select,labels:show=>{showCodes=show;request();},view:targetView,zoom:factor=>{camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);controls.update();request();},dispose(){disposed=true;parkingLot.dispose();clearInterval(clockTimer);cancelAnimationFrame(frame);abort.abort();resizeObserver.disconnect();controls.dispose();const geo=new Set();scene.traverse(o=>{if(o.geometry)geo.add(o.geometry);});for(const g of geo)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();for(const l of labels.values())l.remove();for(const f of features.values())f.label.remove();clockAccessible.remove();},info:()=>({mode:currentMode,position:camera.position.toArray(),target:controls.target.toArray(),seats:groups.size,laptops:[...laptops].filter(([,laptop])=>laptop.visible).map(([id])=>id),fuzhongFootprint:footprint,figures:[...figures].filter(([,figure])=>figure.visible).map(([id])=>id),parking:parkingLot.info(),exteriorWindows:2,removedRearWall:true,clock:{text:clockText,position:clockFrame.getWorldPosition(new T.Vector3()).toArray()},copier:{position:copier.position.toArray(),replacedCabinet:'C01'},chairs:[...chairs].map(([id,chair])=>({id,position:chair.getWorldPosition(new T.Vector3()).toArray()})),ceiling:ceiling.visible,animating:!!tween,lastPick,deskTargets:pickables.filter(o=>o.userData.deskAction).map(o=>{const p=o.getWorldPosition(new T.Vector3()).project(camera);return {id:o.userData.seatId,action:o.userData.deskAction,x:(p.x*.5+.5)*host.clientWidth,y:(-p.y*.5+.5)*host.clientHeight};}),lamps:[...lamps].map(([id,l])=>({id,on:l.on}))})};
 }

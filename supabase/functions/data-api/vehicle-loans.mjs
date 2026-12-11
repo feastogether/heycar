@@ -1,3 +1,30 @@
+export const vehicleLoanHistoryPermission = 'vehicleLoanHistoryAll';
+export function withVehicleLoanHistoryPermission(permissions, departmentName) {
+ if(Object.hasOwn(permissions,vehicleLoanHistoryPermission))return permissions;
+ return {...permissions,[vehicleLoanHistoryPermission]:departmentName === '車輛事業部'};
+}
+
+export async function loadVehicleLoans(db,session,adminCan) {
+ const canReadAll = await adminCan(session,vehicleLoanHistoryPermission);
+ const occupancyColumns = 'id,vehicle_id,plate_no,requested_by_name,borrow_at,return_at,actual_return_at,status,is_quick';
+ const rows = async (configure, columns) => {
+  const pageSize = 500;
+  const result = [];
+  for (let offset = 0; ; offset += pageSize) {
+   const query = configure(db.from('vehicle_loans').select(columns));
+   const {data,error} = await query.order('borrow_at',{ascending:false}).order('id').range(offset,offset+pageSize-1);
+   if(error)throw error;
+   result.push(...data);
+   if(data.length < pageSize)return result;
+  }
+ };
+ const [history,occupancy] = await Promise.all([
+  rows(query => canReadAll ? query : query.eq('requested_by_admin_id',session.admin_user_id),'*'),
+  canReadAll ? [] : rows(query => query.neq('status','completed'),occupancyColumns)
+ ]);
+ return {history,occupancy};
+}
+
 export async function vehicleLoanPendingCount(db,session,adminCan){
  if(session.session_type!=='admin'||!await adminCan(session,'vehicleLoans'))return 0;
  const result=await db.from('vehicle_loans').select('id',{count:'exact',head:true}).in('status',['pending_approval','return_pending']);
