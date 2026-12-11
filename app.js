@@ -147,7 +147,7 @@
       inspections:["HeycarVehicleInspections","./assets/vehicle-inspections.js?v=20261207-1"],
       reporting:["HeycarDriverReporting","./assets/driver-reporting.js?v=20261210-reporting1"],
       archive:["HeycarArchive","./assets/archive-download.js?v=20261120-1"],
-      mailPrint:["HeycarMailPrinting","./assets/mail-printing.js?v=20261211-landscape1"],
+      mailPrint:["HeycarMailPrinting","./assets/mail-printing.js?v=20261211-sticker2"],
       board:["HeycarBoardManagement","./assets/board-management.js?v=20261123-2"],
       excel: ["XLSX", "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"],
       screenshot: ["html2canvas", "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"],
@@ -5395,8 +5395,8 @@
       escapeHtml(item.item_title || "-"),
       `<span data-mail-print-status="${item.id}">${item.printed_at ? fmtDateTime(item.printed_at) : `<span class="status pending">尚未列印</span>`}</span>`,
       `<div class="actions">
-        <button class="soft-btn" data-print-mail-label="${item.id}">列印標籤</button>
-        <button class="soft-btn" data-print-mail-sticker="${item.id}">本機貼紙</button><button class="soft-btn" data-remote-mail="${item.id}">Xprint 遠端列印</button>
+        <button class="soft-btn" data-print-mail-label="${item.id}">A5 地址標籤</button>
+        <button class="soft-btn" data-print-mail-sticker="${item.id}">本機貼紙（橫式）</button><button class="soft-btn" data-remote-mail="${item.id}">Xprint 遠端貼紙</button>
         <button class="soft-btn" data-modal="mailShipment" data-id="${item.id}">編輯</button>
         <button class="danger-btn" data-delete="mail_shipments:${item.id}">刪除</button>
       </div>`
@@ -6105,7 +6105,7 @@
       if(!dialog.isConnected)return;const key=tab==='shipments'?'mail_shipments':'mail_recipients';
       const rows=[...(state.data[key]||[])].filter(r=>!query||[mailRecipientName(r),mailFullAddress(r),r.item_title,r.phone].some(v=>String(v||'').toLowerCase().includes(query))).sort((a,b)=>tab==='shipments'?String(b.created_at||'').localeCompare(String(a.created_at||'')):mailRecipientName(a).localeCompare(mailRecipientName(b),'zh-Hant'));
       const pages=Math.max(1,Math.ceil(rows.length/20));page=Math.max(1,Math.min(page,pages));
-      dialog.querySelector('[data-office-mail-rows]').innerHTML=rows.slice((page-1)*20,page*20).map(r=>'<article class="office-mail-row"><div><strong>'+escapeHtml(mailRecipientName(r))+'</strong><p>'+escapeHtml(r.item_title||'')+'</p><p>'+escapeHtml(mailFullAddress(r))+'</p><small>'+escapeHtml(tab==='shipments'?fmtDateTime(r.created_at):r.phone||'')+'</small></div><div class="actions"><button type="button" data-office-mail-print="label" data-id="'+escapeHtml(r.id)+'">列印標籤</button><button type="button" data-office-mail-print="sticker" data-id="'+escapeHtml(r.id)+'">本機貼紙</button>'+(tab==='shipments'?'<button type="button" data-office-remote-mail="'+escapeHtml(r.id)+'">Xprint 遠端列印</button>':'')+'</div></article>').join('')||'<p class="o-feature-empty">沒有符合的寄件資料</p>';
+      dialog.querySelector('[data-office-mail-rows]').innerHTML=rows.slice((page-1)*20,page*20).map(r=>'<article class="office-mail-row"><div><strong>'+escapeHtml(mailRecipientName(r))+'</strong><p>'+escapeHtml(r.item_title||'')+'</p><p>'+escapeHtml(mailFullAddress(r))+'</p><small>'+escapeHtml(tab==='shipments'?fmtDateTime(r.created_at):r.phone||'')+'</small></div><div class="actions"><button type="button" data-office-mail-print="label" data-id="'+escapeHtml(r.id)+'">A5 地址標籤</button><button type="button" data-office-mail-print="sticker" data-id="'+escapeHtml(r.id)+'">本機貼紙（橫式）</button>'+(tab==='shipments'?'<button type="button" data-office-remote-mail="'+escapeHtml(r.id)+'">Xprint 遠端貼紙</button>':'')+'</div></article>').join('')||'<p class="o-feature-empty">沒有符合的寄件資料</p>';
       dialog.querySelector('[data-office-mail-count]').textContent=rows.length+' 筆 · '+page+' / '+pages;
       dialog.querySelectorAll('[data-office-mail-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.officeMailTab===tab)));
       dialog.querySelector('[data-office-mail-page="-1"]').disabled=page<=1;dialog.querySelector('[data-office-mail-page="1"]').disabled=page>=pages;
