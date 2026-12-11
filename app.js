@@ -147,7 +147,7 @@
       inspections:["HeycarVehicleInspections","./assets/vehicle-inspections.js?v=20261207-1"],
       reporting:["HeycarDriverReporting","./assets/driver-reporting.js?v=20261210-reporting1"],
       archive:["HeycarArchive","./assets/archive-download.js?v=20261120-1"],
-      mailPrint:["HeycarMailPrinting","./assets/mail-printing.js?v=20261211-sticker2"],
+      mailPrint:["HeycarMailPrinting","./assets/mail-printing.js?v=20261211-sticker3"],
       board:["HeycarBoardManagement","./assets/board-management.js?v=20261123-2"],
       excel: ["XLSX", "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"],
       screenshot: ["html2canvas", "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"],
