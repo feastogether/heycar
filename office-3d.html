@@ -6,12 +6,12 @@
   <meta name="robots" content="noindex,nofollow">
   <title>HEYCAR · 3D 辦公室設計預覽</title>
   <link rel="icon" href="./assets/heycar-icon.svg">
-  <link rel="stylesheet" href="./assets/office-3d.css?v=20261211-road3d">
+  <link rel="stylesheet" href="./assets/office-3d.css?v=20261211-roadflat">
 </head>
 <body class="office-design-page">
   <main id="office3d"><p class="office-loading">正在建立辦公室…</p></main>
   <script type="module">
-    import {mount} from './assets/office-3d.mjs?v=20261211-road3d';
+    import {mount} from './assets/office-3d.mjs?v=20261211-roadflat';
     const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date());
     mount(document.getElementById('office3d'),{identity:'standalone-design',people:[{id:'design-andy',name:'Andy'},{id:'design-office-1',name:'示範夥伴 A'},{id:'design-office-2',name:'示範夥伴 B'}],initialAssignments:{A5:'design-andy',E1:'design-office-1',E2:'design-office-2'},me:'design-andy',canEdit:true,announcements:[{id:'design-notice',title:'本機示範｜辦公室互動預覽',content:'從系統首頁進入，會連結現有內部公告；這裡是獨立設計預覽。'}],calendar:[{id:'design-event',event_date:today,start_time:'09:00',title:'本機示範｜團隊會議',location:'辦公室'}]});
   </script>

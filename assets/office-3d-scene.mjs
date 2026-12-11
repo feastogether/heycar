@@ -1,8 +1,8 @@
-import {createOfficeHighway} from './office-highway.mjs?v=20261211-road3d';
+import {createOfficeHighway} from './office-highway.mjs?v=20261211-roadflat';
 import * as T from './vendor/office-three.mjs';
 import {OrbitControls} from './vendor/office-three.mjs';
 import {createDeskAccessories} from './office-desk-model.mjs?v=20261211-office-road1';
-import {createParking} from './office-parking-scene.mjs?v=20261211-road3d';
+import {createParking} from './office-parking-scene.mjs?v=20261211-roadflat';
 
 export function officeClockParts(now=new Date()){
  return {time:new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now),date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(now).replaceAll('-','/')};
@@ -14,8 +14,8 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
  const camera=new T.PerspectiveCamera(42,1,.05,100);camera.position.set(14,18,24);
  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
- renderer.domElement.tabIndex=0;renderer.domElement.setAttribute('aria-label','辦公室 3D 畫面，可拖曳旋轉、滾輪縮放；座位亦可從右側清單選取');host.prepend(renderer.domElement);
- const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(-4,.3,0);controls.minDistance=.35;controls.maxDistance=120;controls.minPolarAngle=.14;controls.maxPolarAngle=Math.PI*.48;controls.enableDamping=false;controls.screenSpacePanning=true;
+ renderer.domElement.tabIndex=0;renderer.domElement.setAttribute('aria-label','辦公室 3D 畫面，單指旋轉，雙指平移和縮放；電腦可用滾輪縮放');host.prepend(renderer.domElement);
+ const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(-4,.3,0);controls.minDistance=.35;controls.maxDistance=120;controls.minPolarAngle=.14;controls.maxPolarAngle=Math.PI*.48;controls.enableDamping=false;controls.screenSpacePanning=true;controls.zoomToCursor=true;
  const materials=[],textures=[],features=new Map(),lamps=new Map(),pickables=[],groups=new Map(),chairs=new Map(),figures=new Map(),laptops=new Map(),labels=new Map(),vectors=new Map();let disposed=false,frame=0,tween=null,selected=null,currentMode='overview',showCodes=false,lastPick=null;
  const mat=(color,extra={})=>{const m=new T.MeshStandardMaterial({color,roughness:.75,...extra});materials.push(m);return m;};
  const lampShadeOff=mat('#e5e0d6',{roughness:.78});
@@ -340,7 +340,43 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
  function request(){if(!frame&&!disposed)frame=requestAnimationFrame(paint);}
  function resize(){if(disposed||!host.clientWidth||!host.clientHeight)return;renderer.setSize(host.clientWidth,host.clientHeight,false);camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();request();}
  const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(host);controls.addEventListener('change',()=>{controls.target.y=Math.max(.25,Math.min(2,controls.target.y));camera.position.y=Math.max(.35,camera.position.y);request();});controls.addEventListener('start',()=>{tween=null;});
- const abort=new AbortController();let down=null;renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};},{signal:abort.signal});renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5)return;const r=renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);const hit=ray.intersectObjects(pickables.filter(objectVisible))[0];if(hit){const d=hit.object.userData;lastPick={...d};if(d.feature)onFeature?.(d.feature);else if(d.personSeat)onPerson?.(d.personSeat);else if(d.deskAction==='lamp'){toggleLamp(d.seatId);}else if(d.deskAction)onDesk?.(d.deskAction,d.seatId);else onSeat(d.seatId);}down=null;},{signal:abort.signal});renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();onError?.('3D 顯示暫時中斷，請重新開啟預覽。');},{signal:abort.signal});
+ const abort=new AbortController(),canvas=renderer.domElement,pointers=new Set();
+ const listener={signal:abort.signal};
+ let tap=null;
+ canvas.addEventListener('pointerdown',event=>{
+  pointers.add(event.pointerId);
+  tap=event.button===0&&pointers.size===1?{id:event.pointerId,x:event.clientX,y:event.clientY}:null;
+ },listener);
+ const exceedsTapDistance=event=>tap&&Math.hypot(event.clientX-tap.x,event.clientY-tap.y)>5;
+ canvas.addEventListener('pointermove',event=>{
+  if(tap?.id===event.pointerId&&exceedsTapDistance(event))tap=null;
+ },listener);
+ function cancelPointer(event){
+  pointers.delete(event.pointerId);
+  if(tap?.id===event.pointerId)tap=null;
+ }
+ canvas.addEventListener('pointercancel',cancelPointer,listener);
+ canvas.addEventListener('lostpointercapture',cancelPointer,listener);
+ canvas.addEventListener('pointerup',event=>{
+  const isTap=pointers.size===1&&tap?.id===event.pointerId&&!exceedsTapDistance(event);
+  cancelPointer(event);
+  if(!isTap)return;
+  const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();
+  ray.setFromCamera(new T.Vector2((event.clientX-r.left)/r.width*2-1,-(event.clientY-r.top)/r.height*2+1),camera);
+  const hit=ray.intersectObjects(pickables.filter(objectVisible))[0];
+  if(!hit)return;
+  const data=hit.object.userData;
+  lastPick={...data};
+  if(data.feature)onFeature?.(data.feature);
+  else if(data.personSeat)onPerson?.(data.personSeat);
+  else if(data.deskAction==='lamp')toggleLamp(data.seatId);
+  else if(data.deskAction)onDesk?.(data.deskAction,data.seatId);
+  else onSeat(data.seatId);
+ },listener);
+ canvas.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();
+  onError?.('3D 顯示暫時中斷，請重新開啟預覽。');
+ },listener);
  update(seats);resize();targetView('overview');updateClock();const clockTimer=setInterval(updateClock,1000);document.addEventListener('visibilitychange',updateClock,{signal:abort.signal});onReady?.();
  function updateStatus(statuses){
   for(const seat of seats)labels.get(seat.id).dataset.availability=statuses[seat.person_id]||'';

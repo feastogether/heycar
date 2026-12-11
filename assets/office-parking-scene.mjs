@@ -4,7 +4,7 @@ import * as T from './vendor/office-three.mjs';
 export function createParking(scene,{vehicles=[],feature,removeFeature,request}){
  const root=new T.Group();root.position.x=-3;scene.add(root);let resources=[],keys=[],rows=[],plateMeshes=[];
  const mobile=matchMedia('(max-width: 760px)');
- const resizePlates=()=>{const scale=mobile.matches?.72:1;for(const plate of plateMeshes)plate.scale.set(scale,scale,1);request();};
+ const resizePlates=()=>{const scale=mobile.matches?.58:1;for(const plate of plateMeshes)plate.scale.set(scale,scale,1);request();};
  mobile.addEventListener('change',resizePlates);
  const material=(color,extra={})=>{const m=new T.MeshStandardMaterial({color,roughness:.65,...extra});resources.push(m);return m;};
  function block(parent,w,h,d,x,y,z,m,r=.04){const geo=new T.RoundedBoxGeometry(w,h,d,2,Math.min(r,w/3,h/3,d/3)),mesh=new T.Mesh(geo,m);resources.push(geo);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;}

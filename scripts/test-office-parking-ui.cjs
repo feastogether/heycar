@@ -19,5 +19,41 @@ const beforeBorrow=await plateCard.boundingBox();
 await plateCard.click();await p.locator('[data-borrow="'+car.id+'"]').waitFor();assert.equal(await p.locator('[data-quick-digits]').inputValue(),car.plate_no.replace(/\D/g,'').slice(-4));await p.locator('[data-borrow="'+car.id+'"]').click();await p.waitForFunction(id=>parkingHarness.getSceneInfo().parking.some(s=>s.vehicle_id===id&&!s.parked&&s.borrower),car.id);await p.locator('.office-feature-dialog [data-close]').click();
 assert.match(await plateCard.textContent(),/借用中/);
 await p.waitForFunction(({selector,x})=>{const card=document.querySelector(selector);return card?.getClientRects().length&&Math.abs(card.getBoundingClientRect().x+card.getBoundingClientRect().width/2-x)<1;},{selector:key,x:beforeBorrow.x+beforeBorrow.width/2});
-await plateCard.click();await p.locator('[data-return]').first().waitFor();await p.locator('[data-return]').first().click();await p.waitForFunction(id=>parkingHarness.getSceneInfo().parking.some(s=>s.vehicle_id===id&&s.parked),car.id);await p.locator('.office-feature-dialog [data-close]').click();for(const width of [390,768,1440]){await p.setViewportSize({width,height:1000});assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}const after=JSON.parse(fs.readFileSync(folder+'/data.json')),assignment=v=>({id:v.id,current_driver_id:v.current_driver_id,assigned_driver_names:v.assigned_driver_names,driver_history:v.driver_history,vehicle_files:v.vehicle_files});assert.deepEqual(after.vehicles.map(assignment),f.vehicles.map(assignment),'quick borrowing never changes vehicle assignment/history');assert.deepEqual(errors,[]);console.log((engine===chromium?'Edge':'WebKit')+': four outdoor bays, two windows, wall relocation, live car removal/return, prefilled quick loan and no assignment changes PASS');await browser.close();browser=null;}
+await plateCard.click();await p.locator('[data-return]').first().waitFor();await p.locator('[data-return]').first().click();await p.waitForFunction(id=>parkingHarness.getSceneInfo().parking.some(s=>s.vehicle_id===id&&s.parked),car.id);await p.locator('.office-feature-dialog [data-close]').click();for(const width of [390,768,1440]){await p.setViewportSize({width,height:1000});await p.locator('[data-o-view=parking]').click();await p.waitForFunction(()=>!parkingHarness.getSceneInfo().animating);assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(width===390){await plateCard.waitFor();const fonts=await plateCard.evaluate(card=>[...card.children].map(el=>getComputedStyle(el).fontSize));assert.deepEqual(fonts,['9px','9px'],'mobile plate and borrower name use the same font size');}}if(engine===chromium){
+ await p.setViewportSize({width:390,height:844});
+ await p.locator('[data-o-view=overview]').click();
+ await p.waitForFunction(()=>!parkingHarness.getSceneInfo().animating);
+ const canvas=await p.locator('.o-stage canvas').boundingBox();
+ const cdp=await p.context().newCDPSession(p);
+ await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+ const touch=(type,points=[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y],id)=>({x,y,id}))});
+ const {x,y}=await p.evaluate(rect=>{
+  const x=Math.round(rect.x+rect.width*.49);
+  for(let y=Math.round(rect.y+rect.height*.62);y<Math.min(innerHeight-30,rect.y+rect.height-30);y+=12){
+   if([-43,-27,27,43,62].every(dx=>document.elementFromPoint(x+dx,y)?.tagName==='CANVAS'))return {x,y};
+  }
+  throw Error('No clear canvas area for touch gestures');
+ },canvas);
+ const camera=()=>p.evaluate(()=>{const {position,target,lastPick}=parkingHarness.getSceneInfo();return {position,target,lastPick};});
+ const distance=({position,target})=>Math.hypot(...position.map((value,index)=>value-target[index]));
+ const before=await camera();
+ await touch('touchStart',[[x-27,y],[x+27,y]]);
+ await p.waitForTimeout(65);
+ await touch('touchMove',[[x-43,y],[x+43,y]]);
+ await p.waitForTimeout(100);
+ await touch('touchEnd');
+ const zoomed=await camera();
+ assert(distance(zoomed)<distance(before)*.9,'spreading two fingers zooms in: '+JSON.stringify({before,zoomed}));
+ await touch('touchStart',[[x-27,y],[x+27,y]]);
+ await p.waitForTimeout(65);
+ await touch('touchMove',[[x+8,y+15],[x+62,y+15]]);
+ await p.waitForTimeout(100);
+ await touch('touchEnd');
+ const panned=await camera();
+ assert(Math.hypot(...panned.target.map((value,index)=>value-zoomed.target[index]))>1,'parallel finger movement pans the view');
+ assert.deepEqual(panned.lastPick,before.lastPick,'gesture release never picks a model');
+ assert.equal(await p.locator('dialog[open]').count(),0);
+ await cdp.detach();
+}
+const after=JSON.parse(fs.readFileSync(folder+'/data.json')),assignment=v=>({id:v.id,current_driver_id:v.current_driver_id,assigned_driver_names:v.assigned_driver_names,driver_history:v.driver_history,vehicle_files:v.vehicle_files});assert.deepEqual(after.vehicles.map(assignment),f.vehicles.map(assignment),'quick borrowing never changes vehicle assignment/history');assert.deepEqual(errors,[]);console.log((engine===chromium?'Edge':'WebKit')+': four outdoor bays, two windows, wall relocation, live car removal/return, prefilled quick loan and no assignment changes PASS');await browser.close();browser=null;}
 }finally{await browser?.close();server.kill();await new Promise(r=>setTimeout(r,200));if(!folder.startsWith(path.join(root,'.fleet-preview')+path.sep))throw Error('Unsafe cleanup');fs.rmSync(folder,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});

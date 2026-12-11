@@ -1,22 +1,15 @@
 export function createOfficeHighway({T,scene,box,rounded,cylinder,mat,labelLayer,request}) {
  const root=new T.Group();
  const left=-13.5,width=31;
- root.position.set(left,1.9,-9.15);
+ root.position.set(left,0,-9.15);
  scene.add(root);
- const asphalt=mat('#343c41',{roughness:.92}),concrete=mat('#8f989a'),white=mat('#eeeada'),yellow=mat('#e4ac48');
+ const asphalt=mat('#444b4e',{roughness:.96}),shoulder=mat('#767d7a'),white=mat('#eeeada'),yellow=mat('#e4ac48');
  const rubber=mat('#161e22'),glass=mat('#293f50',{metalness:.45,roughness:.2});
  const paints=['#bb5146','#d3d7d8','#355b75','#988058'].map(color=>mat(color,{metalness:.35,roughness:.29}));
- box(root,width,.25,3.25,width/2,0,0,concrete);
- box(root,width,.095,3.12,width/2,.15,0,asphalt);
- for(const z of [-1.59,1.59]){
-  box(root,width,.24,.11,width/2,.31,z,concrete);
-  box(root,width,.025,.035,width/2,.21,z*.9,white);
- }
- for(let x=.8;x<width;x+=1.85)box(root,.92,.015,.047,x,.205,0,yellow);
- for(const x of [2.3,9,15.5,22,28.8]){
-  for(const z of [-1,1])box(root,.32,1.78,.35,x,-1,z,concrete);
-  box(root,.45,.22,2.75,x,-.25,0,concrete);
- }
+ box(root,width,.045,3.55,width/2,-.009,0,shoulder);
+ box(root,width,.045,3.12,width/2,.027,0,asphalt);
+ for(const z of [-1.40,1.40])box(root,width,.009,.04,width/2,.052,z,white);
+ for(let x=.8;x<width;x+=1.85)box(root,.92,.009,.047,x,.052,0,yellow);
  const template=new T.Group();
  const body=rounded(template,1.25,.28,.57,0,.27,0,paints[0],.075);
  rounded(template,.68,.22,.48,-.055,.46,0,glass,.082);
@@ -24,6 +17,7 @@ export function createOfficeHighway({T,scene,box,rounded,cylinder,mat,labelLayer
   cylinder(template,.115,.075,x,.14,z,rubber).rotation.x=Math.PI/2;
  }
  for(const z of [-.2,.2])box(template,.025,.067,.085,.63,.28,z,white);
+ template.traverse(mesh=>{if(mesh.isMesh)mesh.castShadow=false;});
  const rows=[];
  const anchor=new T.Vector3();
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -39,7 +33,7 @@ export function createOfficeHighway({T,scene,box,rounded,cylinder,mat,labelLayer
    car.children[template.children.indexOf(body)].material=paints[index%paints.length];
    const lane=index%2,heading=lane===0?1:-1;
    car.rotation.y=lane===0?0:Math.PI;
-   car.position.set(width*(index+.5)/drivers.length,.21,lane===0?.73:-.73);
+   car.position.set(width*(index+.5)/drivers.length,.025,lane===0?.73:-.73);
    root.add(car);
    const label=document.createElement('span');
    label.className='o-road-driver';
@@ -64,7 +58,7 @@ export function createOfficeHighway({T,scene,box,rounded,cylinder,mat,labelLayer
    if(!label.hidden){label.style.left=((anchor.x*.5+.5)*w)+'px';label.style.top=((-anchor.y*.5+.5)*h)+'px';}
   }
  }
- const timer=setInterval(()=>{if(shown&&rows.length&&!document.hidden&&!reduced.matches)request();},150);
+ const timer=setInterval(()=>{if(shown&&rows.length&&!document.hidden&&!reduced.matches)request();},200);
  return {update,paint,count:()=>rows.length,dispose(){
   clearInterval(timer);
   clear();
