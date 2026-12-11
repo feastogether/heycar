@@ -1,8 +1,11 @@
 import * as T from './vendor/office-three.mjs';
 
+const parkingX=-3,vergeX=-12.7,vergeWidth=.55;
+export const parkingWestEdge=parkingX+vergeX-vergeWidth/2;
+
 // All geometry and textures are local. Vehicle occupancy comes from the loan service.
 export function createParking(scene,{vehicles=[],feature,removeFeature,request}){
- const root=new T.Group();root.position.x=-3;scene.add(root);let resources=[],keys=[],rows=[],plateMeshes=[];
+ const root=new T.Group();root.position.x=parkingX;scene.add(root);let resources=[],keys=[],rows=[],plateMeshes=[];
  const mobile=matchMedia('(max-width: 760px)');
  const resizePlates=()=>{const scale=mobile.matches?.58:1;for(const plate of plateMeshes)plate.scale.set(scale,scale,1);request();};
  mobile.addEventListener('change',resizePlates);
@@ -26,7 +29,7 @@ export function createParking(scene,{vehicles=[],feature,removeFeature,request})
  }
  function clear(){for(const key of keys)removeFeature(key);keys=[];plateMeshes=[];root.clear();for(const r of resources)r.dispose();resources=[];}
  function update(next=[]){clear();rows=[];vehicles=[...next].sort((a,b)=>String(a.plate_no).localeCompare(String(b.plate_no))||a.id.localeCompare(b.id));const count=Math.max(4,vehicles.length),depth=Math.max(12.8,count*2.8+.8),asphalt=material('#687774'),line=material('#eee8cc'),curb=material('#c5c6ae'),green=material('#71876a');
-  block(root,6.2,.18,depth,-9.25,-.11,0,asphalt);block(root,.25,.2,depth,-12.25,.02,0,curb);block(root,.55,.18,depth,-12.7,-.03,0,green);
+  block(root,6.2,.18,depth,-9.25,-.11,0,asphalt);block(root,.25,.2,depth,-12.25,.02,0,curb);block(root,vergeWidth,.18,depth,vergeX,-.03,0,green);
   for(const z of [-depth/2+.65,depth/2-.65]){block(root,.12,1.1,.12,-12.7,.5,z,material('#8d7a5a'));for(const [dx,dy,dz]of [[0,1.5,0],[-.2,1.25,.1],[.2,1.3,-.12]]){const geo=new T.SphereGeometry(.48,12,10),leaf=new T.Mesh(geo,green);resources.push(geo);leaf.position.set(-12.7+dx,dy,z+dz);leaf.scale.set(1,1.05,.9);leaf.castShadow=true;root.add(leaf);}}
   for(let i=0;i<=count;i++)block(root,4.8,.012,.045,-9.25,.005,(i-count/2)*2.8,line,.003);
   for(let i=0;i<count;i++){

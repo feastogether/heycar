@@ -1,6 +1,6 @@
-export function createOfficeHighway({T,scene,box,rounded,cylinder,mat,labelLayer,request}) {
+export function createOfficeHighway({T,scene,box,rounded,cylinder,mat,labelLayer,request,left,right}) {
  const root=new T.Group();
- const left=-13.5,width=31;
+ const width=right-left;
  root.position.set(left,0,-9.15);
  scene.add(root);
  const asphalt=mat('#444b4e',{roughness:.96}),shoulder=mat('#767d7a'),white=mat('#eeeada'),yellow=mat('#e4ac48');
@@ -9,7 +9,9 @@ export function createOfficeHighway({T,scene,box,rounded,cylinder,mat,labelLayer
  box(root,width,.045,3.55,width/2,-.009,0,shoulder);
  box(root,width,.045,3.12,width/2,.027,0,asphalt);
  for(const z of [-1.40,1.40])box(root,width,.009,.04,width/2,.052,z,white);
- for(let x=.8;x<width;x+=1.85)box(root,.92,.009,.047,x,.052,0,yellow);
+ const dashCount=Math.floor(width/1.85);
+ const dashStart=(width-(dashCount-1)*1.85)/2;
+ for(let index=0;index<dashCount;index++)box(root,.92,.009,.047,dashStart+index*1.85,.052,0,yellow);
  const template=new T.Group();
  const body=rounded(template,1.25,.28,.57,0,.27,0,paints[0],.075);
  rounded(template,.68,.22,.48,-.055,.46,0,glass,.082);
@@ -59,7 +61,7 @@ export function createOfficeHighway({T,scene,box,rounded,cylinder,mat,labelLayer
   }
  }
  const timer=setInterval(()=>{if(shown&&rows.length&&!document.hidden&&!reduced.matches)request();},200);
- return {update,paint,count:()=>rows.length,dispose(){
+ return {update,paint,bounds:()=>[left,right],count:()=>rows.length,dispose(){
   clearInterval(timer);
   clear();
   template.traverse(mesh=>mesh.geometry?.dispose());
