@@ -93,3 +93,16 @@
 .o-key-cars{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
 .o-key-cars button{display:grid;gap:6px;text-align:left}
 .o-key-cars span{font-size:12px;color:#596c63}
+
+.office3d-shell [data-o-my-desk][hidden]{display:none}
+.office3d-shell [data-o-my-desk]:is([data-plant-health=thirsty],[data-plant-health=dead])::after{content:"";width:6px;height:6px;border-radius:50%;background:#ac6f42}
+.o-desk-drawer{width:min(560px,calc(100% - 24px))}
+.o-desk-drawer .o-feature-body{display:grid;gap:18px}
+.o-desk-drawer h3{margin:0 0 9px;font-size:14px}
+.o-desk-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.o-desk-choices .o-desk-choice{justify-content:flex-start;min-height:42px;min-width:0;padding:6px 8px;white-space:normal;text-align:left}
+.o-desk-choice i{flex:0 0 12px;width:12px;height:12px;border-radius:4px;background:var(--swatch);border:1px solid #142e2920}
+.o-plant-care{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;padding:7px 10px;background:#eef5ed;border-radius:8px;font-size:13px}
+.o-plant-care:is([data-health=thirsty],[data-health=dead]){background:#f9efe3;color:#6a492e}
+.o-desk-drawer footer p{margin:0 auto 0 0;font-size:12px}
+@media(max-width:390px){.o-desk-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}

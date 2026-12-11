@@ -1,0 +1,70 @@
+const assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
+const {fixture:source}=require('./test-local-fixture.cjs');
+const createPreview=require('./preview-office-features-db.cjs');
+
+(async()=>{
+ const {initialSeats}=await import('../assets/office-3d.mjs');
+ const {deskDay,plantHealth}=await import('../assets/office-desk.mjs');
+ assert.equal(deskDay(new Date('2026-12-11T16:00:00Z')),'2026-12-12');
+ assert.equal(plantHealth('daisy','2026-12-10','2026-12-10'),'fresh');
+ assert.equal(plantHealth('daisy','2026-12-10','2026-12-11'),'thirsty');
+ assert.equal(plantHealth('daisy','2026-12-10','2026-12-12'),'dead');
+ assert.equal(plantHealth(null,null,'2026-12-12'),'empty');
+
+ const fixture=structuredClone(source),staff=fixture.staff_users[0];
+ const root={session_type:'admin',is_super_admin:true};
+ const member={session_type:'admin',admin_user_id:staff.id};
+ const driver={session_type:'driver',driver_id:fixture.drivers[0].id};
+ const helper=createPreview(fixture);
+ const action=(session,params)=>helper.handle({action:'office_desk_decor',seat:'A1',revision:0,...params},session);
+ const read=session=>helper.handle({action:'office_space_load'},session);
+ const ok=result=>{assert.equal(result.status,200,JSON.stringify(result.body));return result.body;};
+
+ try{
+  await helper.ready;
+  const before=ok(await read(root));
+  assert.deepEqual(before.decorations,[]);
+  assert.equal((await action(member,{operation:'toy',item:'grin'})).status,403,'unassigned employee cannot write');
+  const seats=initialSeats();
+  seats[0].person_id=staff.id;
+  seats[1].person_id='super-admin';
+  ok(await helper.handle({action:'office_space_save',layout:{version:5,seats},revision:before.revision,request_id:randomUUID()},root));
+  const baseline=ok(await read(root));
+  assert.equal((await action(root,{operation:'toy',item:'grin'})).status,403,'even root cannot edit another desk');
+  assert.equal((await action(driver,{operation:'toy',item:'grin'})).status,403);
+  assert.equal((await action(member,{operation:'toy',item:'unrecognized'})).status,400);
+  let decor=ok(await action(member,{operation:'toy',item:'grin'})).decoration;
+  assert.equal(decor.revision,1);
+  assert.equal((await action(member,{operation:'toy',item:'robot'})).status,409);
+  decor=ok(await action(member,{revision:1,operation:'plant',item:'daisy'})).decoration;
+  assert.equal(decor.toy,'grin');
+  assert.equal(decor.plant,'daisy');
+  assert.equal(decor.watered_on,deskDay());
+  assert.deepEqual(ok(await read(root)).decorations,[decor],'co-workers see the same desk');
+  assert.equal(ok(await action(member,{revision:2,operation:'water'})).decoration.revision,2,'watering even twice in one day is idempotent');
+
+  await helper.db.query("update office_desk_decorations set watered_on=(clock_timestamp() at time zone 'Asia/Taipei')::date-1 where owner_id=$1",[staff.id]);
+  decor=ok(await action(member,{revision:2,operation:'water'})).decoration;
+  assert.equal(decor.revision,3);
+  assert.equal(decor.watered_on,deskDay());
+  await helper.db.query("update office_desk_decorations set watered_on=(clock_timestamp() at time zone 'Asia/Taipei')::date-2 where owner_id=$1",[staff.id]);
+  assert.equal((await action(member,{revision:3,operation:'water'})).status,400);
+  decor=ok(await action(member,{revision:3,operation:'replant'})).decoration;
+  assert.equal(decor.watered_on,deskDay());
+  assert.equal(decor.revision,4);
+  decor=ok(await action(member,{revision:4,operation:'plant',item:null})).decoration;
+  assert.equal(decor.watered_on,null);
+  decor=ok(await action(member,{revision:5,operation:'toy',item:null})).decoration;
+  assert.deepEqual(ok(await read(member)).decorations,[decor],'empty desks retain their revision after reload');
+  assert.equal(ok(await action(member,{revision:6,operation:'toy',item:'moon-cat'})).decoration.toy,'moon-cat');
+
+  const after=ok(await read(root));
+  assert.deepEqual(after.layout,baseline.layout);
+  assert.equal(after.revision,baseline.revision);
+  await helper.db.exec('set role authenticated');
+  await assert.rejects(helper.db.query("select office_desk_decor_read('super-admin')"),/permission denied/);
+  await assert.rejects(helper.db.query('select * from office_desk_decorations'),/permission denied/);
+  await helper.db.exec('reset role');
+  console.log('PASS: assigned-owner controls, shared read, time-zone rollover, watering, dead plants, replanting, empty state retries and unchanged shared seat layout.');
+ }finally{await helper.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

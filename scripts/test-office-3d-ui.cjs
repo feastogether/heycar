@@ -28,7 +28,20 @@ if(webgl){
  await p.locator('[data-o-view=overview]').click();
 }
 await p.locator('[data-o-seat=A5]').click();await p.locator('[data-o-desk=notes]').click();await p.locator('[data-of-note]').fill('local-only note');await p.locator('[data-of-note-save]').click();assert.match(await p.locator('[data-of-message]').innerText(),/已儲存/);await p.locator('.o-feature-dialog [data-of-close]').first().click();await p.locator('[data-o-desk=notes]').click();assert.equal(await p.locator('[data-of-note]').inputValue(),'local-only note');await p.locator('.o-feature-dialog [data-of-close]').first().click();
-if(webgl){await p.locator('[data-o-view=plan]').click();await p.waitForFunction(()=>!window.officeHarness.getSceneInfo().animating);await p.locator('[data-o-avatar-seat=A5] small').waitFor({timeout:5000});let state=await p.evaluate(()=>window.officeHarness.getSceneInfo());const lamp=state.deskTargets.find(t=>t.id==='A5'&&t.action==='lamp'),rect=await p.locator('.o-stage canvas').boundingBox();assert.deepEqual(state.lamps.find(l=>l.id==='A5'),{id:'A5',on:true,litShade:true,litDesk:true});
+if(webgl){
+ await p.locator('[data-o-my-desk]').click();
+ const drawer=p.getByRole('dialog',{name:/桌面抽屜/});
+ assert.equal(await drawer.locator('[data-desk-operation=toy][data-item]:not([data-item=""])').count(),6);
+ assert.equal(await drawer.locator('[data-desk-operation=plant][data-item]:not([data-item=""])').count(),4);
+ assert((await p.evaluate(()=>officeHarness.getSceneInfo().desks.find(row=>row.id==='A5'))).drawerOpen);
+ await drawer.getByRole('button',{name:'歪牙怪',exact:true}).click();
+ await drawer.getByRole('button',{name:'月光抱抱貓',exact:true}).click();
+ await drawer.getByRole('button',{name:'小雛菊',exact:true}).click();
+ await drawer.getByText('今天已澆水',{exact:true}).waitFor();
+ assert.deepEqual(await p.evaluate(()=>officeHarness.getSceneInfo().desks.find(row=>row.id==='A5')),{id:'A5',toy:'moon-cat',plant:'daisy',health:'fresh',drawerOpen:true});
+ await drawer.getByRole('button',{name:'完成',exact:true}).click();
+ await p.waitForFunction(()=>!officeHarness.getSceneInfo().desks.find(row=>row.id==='A5').drawerOpen);
+ await p.locator('[data-o-view=plan]').click();await p.waitForFunction(()=>!window.officeHarness.getSceneInfo().animating);await p.locator('[data-o-avatar-seat=A5] small').waitFor({timeout:5000});let state=await p.evaluate(()=>window.officeHarness.getSceneInfo());const lamp=state.deskTargets.find(t=>t.id==='A5'&&t.action==='lamp'),rect=await p.locator('.o-stage canvas').boundingBox();assert.deepEqual(state.lamps.find(l=>l.id==='A5'),{id:'A5',on:true,litShade:true,litDesk:true});
 await p.mouse.click(rect.x+lamp.x,rect.y+lamp.y);
 assert.deepEqual((await p.evaluate(()=>window.officeHarness.getSceneInfo())).lamps.find(l=>l.id==='A5'),{id:'A5',on:false,litShade:false,litDesk:false},'click actual lamp mesh to switch off both the shade and desk glow');
 await p.reload();
@@ -36,6 +49,7 @@ await p.waitForFunction(()=>window.officeHarness?.getSceneInfo());
 let lamps=await p.evaluate(()=>window.officeHarness.getSceneInfo().lamps);
 assert.deepEqual(lamps.find(l=>l.id==='A5'),{id:'A5',on:false,litShade:false,litDesk:false});
 assert(lamps.find(l=>l.id==='A4').on,'other desks keep their own lamp state');
+assert.equal(await p.evaluate(()=>officeHarness.getSceneInfo().desks.find(row=>row.id==='A5').toy),'moon-cat','desktop decoration survives reload');
 await p.locator('[data-o-seat=A5]').click();
 await p.locator('[data-o-desk=lamp]').click();
 assert.deepEqual((await p.evaluate(()=>window.officeHarness.getSceneInfo())).lamps.find(l=>l.id==='A5'),{id:'A5',on:true,litShade:true,litDesk:true});
@@ -44,7 +58,7 @@ await p.waitForFunction(()=>!window.officeHarness.getSceneInfo().animating);
 state=await p.evaluate(()=>window.officeHarness.getSceneInfo());const phone=state.deskTargets.find(t=>t.id==='A5'&&t.action==='phone');await p.mouse.click(rect.x+phone.x,rect.y+phone.y);await p.getByRole('dialog',{name:'撥給同事'}).waitFor({timeout:6000});assert.equal(await p.locator('[data-of-person]').count(),2);await p.locator('.o-feature-dialog [data-of-close]').first().click();
 await p.mouse.move(rect.x+rect.width*.5,rect.y+rect.height*.5);await p.mouse.down();await p.mouse.move(rect.x+rect.width*.5,rect.y+rect.height*.95,{steps:10});await p.mouse.up();state=await p.evaluate(()=>window.officeHarness.getSceneInfo());assert(state.position[1]>=.35);assert.equal(state.ceiling,false,'overview ceiling never covers seats');assert.equal(state.chairs.length,24,'one chair for each seat');assert.deepEqual(state.figures,await p.evaluate(()=>window.officeHarness.getLayout().seats.filter(seat=>seat.person_id).map(seat=>seat.id)),'only assigned seats have a person');assert.equal(new Set(state.chairs.map(c=>c.id)).size,24);for(let i=0;i<state.chairs.length;i++)for(let j=i+1;j<state.chairs.length;j++){const a=state.chairs[i].position,b=state.chairs[j].position;assert(Math.hypot(a[0]-b[0],a[2]-b[2])>.5,'chairs do not overlap');}await p.locator('[data-o-view=overview]').click();await p.waitForTimeout(700);}
 await p.locator('[data-o-light]').selectOption('warm');await p.locator('[data-o-light]').selectOption('day');
-assert.deepEqual(errors,[]);await p.addInitScript(()=>{if(location.pathname==='/'&&!localStorage.getItem('afide-view-state'))localStorage.setItem('afide-view-state',JSON.stringify({type:'admin',adminView:'home'}));});await p.route('**/assets/office-3d.mjs?v=20261211-lamp2',async route=>{
+assert.deepEqual(errors,[]);await p.addInitScript(()=>{if(location.pathname==='/'&&!localStorage.getItem('afide-view-state'))localStorage.setItem('afide-view-state',JSON.stringify({type:'admin',adminView:'home'}));});await p.route('**/assets/office-3d.mjs?v=20261211-desk1',async route=>{
  const response=await route.fetch();
  await route.fulfill({response,body:(await response.text()).replace('return {dispose,close,refreshParking,','return window.officeAppHarness={dispose,close,refreshParking,')});
  });
