@@ -28,14 +28,18 @@ export function createParking(scene,{vehicles=[],feature,removeFeature,request})
   for(let i=0;i<=count;i++)block(root,4.8,.012,.045,-9.25,.005,(i-count/2)*2.8,line,.003);
   for(let i=0;i<count;i++){
    const z=(i-(count-1)/2)*2.8,v=vehicles[i],group=new T.Group();group.position.z=z;root.add(group);block(group,.14,.12,1.2,-11.25,.065,0,curb);
-   const number=block(group,.75,.015,.45,-7.2,.012,0,texture(String(i+1).padStart(2,'0'),'#687774','#eee8cc'),.004);number.rotation.y=Math.PI/2;
-   if(!v){rows.push({slot:i+1,vehicle_id:null,parked:false});continue;}
+   if(!v){
+    const number=block(group,.75,.015,.45,-7.2,.012,0,texture(String(i+1).padStart(2,'0'),'#687774','#eee8cc'),.004);number.rotation.y=Math.PI/2;
+    rows.push({slot:i+1,vehicle_id:null,parked:false});continue;
+   }
    const current=(v.loans||[]).find(l=>l.status==='approved'&&!l.actual_return_at&&new Date(l.borrow_at)<=new Date()),pending=(v.loans||[]).find(l=>l.status==='return_pending'),key='parking:'+v.id;
    const hit=block(group,4.5,.025,2.5,-9.25,.022,0,material(current?'#687774':'#7d8e81'));
    if(!current)car(group,v,i);
-   const title=v.plate_no+' · '+(current?current.name+' 借用中':pending?'已返還，待確認':v.loans?.length?'已有預約':'可借用');
-   feature(key,hit,[-12.25,1.9,z],title);keys.push(key);rows.push({slot:i+1,vehicle_id:v.id,plate_no:v.plate_no,parked:!current,borrower:current?.name||'',reserved:!!v.loans?.length});
-   if(current){const plate=block(group,2.8,.02,.65,-9.3,.045,0,texture(v.plate_no,'#687774','#f5eee0'),.003);plate.rotation.y=Math.PI/2;}
+   const status=current?current.name+' 借用中':pending?'已返還，待確認':v.loans?.length?'已有預約':'可借用';
+   feature(key,hit,[-12.25,0,z],v.plate_no+' · '+status,{slot:i+1,plate:v.plate_no,status});
+   keys.push(key);rows.push({slot:i+1,vehicle_id:v.id,plate_no:v.plate_no,parked:!current,borrower:current?.name||'',reserved:!!v.loans?.length});
+   const plate=block(group,1.52,.012,.32,-10.94,.046,0,texture(v.plate_no,'#425651','#fffaf0'),.003);
+   plate.rotation.y=Math.PI/2;
   }request();
  }
  update(vehicles);return {setVisible:value=>{root.visible=value;},update,info:()=>rows,dispose(){clear();root.removeFromParent();}};

@@ -6,3 +6,5 @@ scripts/import-data.json
 cloudflare-public/
 .fleet-preview/
 .wrangler/
+
+print-station/dist/

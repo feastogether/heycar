@@ -9,6 +9,7 @@ insert into admin_users values('00000000-0000-4000-8000-000000000001','Editor',t
 const source=fs.readFileSync('supabase/migrations/20261203010000_service_management.sql','utf8');await db.exec(source.slice(source.indexOf('create function public.service_management_actor'),source.indexOf('create or replace function public.hey_require_service_photos')));
 const before=(await db.query('select jsonb_agg(to_jsonb(u)) data from admin_users u')).rows[0].data;
 await db.exec(fs.readFileSync('supabase/migrations/20261210060000_shared_office_space.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/migrations/20261211010000_office_presence.sql','utf8'));
 const {initialSeats}=await import('../assets/office-3d.mjs'),{createOfficeSpaceHandler}=await import('../supabase/functions/data-api/office-space.mjs');
 const handle=createOfficeSpaceHandler({db:{rpc:async(fn,p)=>{try{const keys=Object.keys(p),r=await db.query('select public.'+fn+'('+keys.map((k,i)=>k+'=> $'+(i+1)).join(',')+') data',keys.map(k=>k==='p_layout'?JSON.stringify(p[k]):p[k]));return{data:r.rows[0].data};}catch(e){return{error:e};}}},adminCan:async(s)=>s.admin_user_id?.endsWith('001')||s.admin_user_id?.endsWith('003')});
 const root={session_type:'admin',is_super_admin:true},reader={session_type:'admin',admin_user_id:'00000000-0000-4000-8000-000000000002'};
@@ -22,7 +23,16 @@ const dup=structuredClone(layout);dup.seats[1].person_id=reader.admin_user_id;as
 const bad=structuredClone(layout);bad.seats[0].x=500;assert.equal((await handle({...payload,layout:bad,revision:1,request_id:'00000000-0000-4000-8000-000000000013'},root)).status,400);
 const dept=await handle({...payload,revision:1,request_id:'00000000-0000-4000-8000-000000000014'},{session_type:'admin',admin_user_id:'00000000-0000-4000-8000-000000000003'});assert.equal(dept.status,200,JSON.stringify(dept));
 await assert.rejects(db.query("select public.office_space_save($1,$2,2,$3)",[reader.admin_user_id,JSON.stringify(layout),'00000000-0000-4000-8000-000000000015']),/授權人員/);
-await db.exec('set role anon');await assert.rejects(db.exec("select public.office_space_read('super-admin')"),/permission denied/);await assert.rejects(db.exec('select * from public.office_space_layout'),/permission denied/);await db.exec('reset role');
+const status=availability=>({action:'office_space_status',availability,staff_id:'super-admin'});
+assert.equal((await handle(status('away'),{session_type:'driver'})).status,403);
+assert.equal((await handle(status('unexpected'),reader)).status,400);
+assert.deepEqual((await handle(status('busy'),reader)).body.statuses,{[reader.admin_user_id]:'busy'});
+assert.deepEqual((await handle(status(),root)).body.statuses,{[reader.admin_user_id]:'busy'},'coworkers see active manual status');
+await db.exec("update office_space_statuses set expires_at=now()-interval '1 minute'");
+assert.deepEqual((await handle(status(),root)).body.statuses,{});
+await handle(status('available'),reader);
+assert.deepEqual((await handle(status('clear'),reader)).body.statuses,{});
+await db.exec('set role anon');await assert.rejects(db.exec("select public.office_space_read('super-admin')"),/permission denied/);await assert.rejects(db.exec('select * from public.office_space_layout'),/permission denied/);await assert.rejects(db.exec("select public.office_space_status('super-admin','busy')"),/permission denied/);await db.exec('reset role');
 assert.deepEqual((await db.query('select jsonb_agg(to_jsonb(u)) data from admin_users u')).rows[0].data,before);assert.equal((await db.query('select count(*) n from office_space_audit')).rows[0].n,2);
 console.log('PASS: shared seats, all staff read, root/department edit, denied driver/reader/anon, canonical layout, idempotent save, stale revision protection, audit and original employee data unchanged');
 }finally{await db.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

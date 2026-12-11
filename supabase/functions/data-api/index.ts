@@ -1,3 +1,4 @@
+import {mailPrintStaffActions,mailPrintDeviceActions,createMailPrintHandler} from './mail-printing.mjs';
 import {officeFeatureActions,createOfficeFeatureHandler} from './office-features.mjs';
 import {createLineNotifier} from './line-notifications.mjs';
 import {createServiceManagementHandler,serviceManagementActions} from './service-management.mjs';
@@ -1633,9 +1634,11 @@ Deno.serve(async (req) => {
       return json({ application: data });
     }
 
+    if(mailPrintDeviceActions.includes(body.action)){const r=await createMailPrintHandler({db,adminCan})(body,null);return json(r.body,r.status);}
     const session = await getSession(req);
     if (!session) return json({ error: "SESSION_EXPIRED" }, 401);
     if(/^(?:points_|reward_save$|redemption_process$|equipment_|operation_(?:photo|photo_ticket|photos|storage)$)/.test(String(body.action))){const result=await createBenefitsHandler({db,adminCan,media:operationalMediaStore(),driverCan:driverBenefitsAccess})(body,session);return json(result.body,result.status);}
+    if(mailPrintStaffActions.includes(body.action)){const r=await createMailPrintHandler({db,adminCan})(body,session);return json(r.body,r.status);}
     if(body.table==="driver_links")return json({error:"連結管理已停用"},410);
     if(officeFeatureActions.includes(body.action)){const result=await createOfficeFeatureHandler({db,adminCan,driverCan:driverBenefitsAccess,media:operationalMediaStore()})(body,session);if(result.status===200&&body.action==='payment_notice_save'&&!body.id&&body.record?.line_push_enabled!==false&&body.record?.line_push_enabled!=='false'){try{result.body.line_push=await pushLineForRecord('payment_notices',result.body.payment);}catch{result.body.line_push={ok:false,error:'LINE_NOTIFICATION_FAILED'};}}return json(await signStorageUrls(result.body),result.status);}
     if(['office_favorites','office_feature_requests','office_payment_receipts'].includes(body.table)||body.table==='payment_notices'&&body.action==='insert')return json({error:'請使用新版費用及個人功能流程'},403);

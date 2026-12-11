@@ -1,0 +1,38 @@
+{
+  "name": "heycar-label-station",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HEYCAR 寄件標籤背景列印站",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "tw.heycar.labelstation",
+    "productName": "HEYCAR 標籤列印站",
+    "files": [
+      "*.cjs",
+      "*.html",
+      "*.css",
+      "*.js",
+      "*.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "overrides": {
+    "tar": "8.1.7"
+  }
+}

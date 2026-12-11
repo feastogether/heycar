@@ -16,6 +16,8 @@ const end = backend.indexOf("function dispatchImportDriver", start);
 assert(start >= 0 && end > start);
 function persistFixture() { if (!process.argv.includes("--check")) fs.writeFileSync(fixturePath,JSON.stringify(fixture)); }
 const staffUsers = fixture.staff_users ||= [];
+const {mailPrintActions}=require('../supabase/functions/data-api/mail-printing.mjs');
+let previewMailPrinting;
 let officeOrders;const getOfficeOrders=()=>officeOrders ||= require("./preview-office-orders-db.cjs")(staffUsers);
 const admin = { id: "local-review", name: "整合預覽", is_super_admin: true, active: true, permissions: {} };
 const a = fixture.dealers.find(item => item.name === "亞菲得股份有限公司");
@@ -417,13 +419,18 @@ async function request(req, res) {
   }
   if (req.method === "POST" && url.pathname === "/__preview_api") {
     const session = sessions[req.headers["x-afide-session"]];
-    if (!session) return send(res, { error: "SESSION_EXPIRED" }, 401);
     let raw = "";
     for await (const chunk of req) {
       raw += chunk;
       if (raw.length > 7200000) return send(res, {}, 413);
     }
     const body = JSON.parse(raw || "{}");
+    if(mailPrintActions.includes(body.action)){
+      previewMailPrinting ||= require('./preview-mail-printing-db.cjs')(fixture);
+      const result=await previewMailPrinting.handle(body,session);
+      return send(res,result.body,result.status);
+    }
+    if (!session) return send(res, { error: "SESSION_EXPIRED" }, 401);
     if(['department_save','department_delete','title_save','title_delete'].includes(body.action)||(['insert','update'].includes(body.action)&&body.table==='admin_users')){const result=await getStaff().handle(body,session);if(result.status===200)persistFixture();return send(res,result.body,result.status);}
 
     if(body.action==='load_dispatch_day'){if(!['driver','admin'].includes(session.session_type))return send(res,{error:'沒有權限'},403);const orders=(fixture.dispatch_orders||[]).filter(row=>String(row.reservation_date||'').slice(0,10)===body.date&&(session.session_type==='admin'||row.driver_id===session.driver_id));return send(res,{orders,date:body.date});}

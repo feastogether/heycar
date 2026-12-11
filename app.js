@@ -147,6 +147,7 @@
       inspections:["HeycarVehicleInspections","./assets/vehicle-inspections.js?v=20261207-1"],
       reporting:["HeycarDriverReporting","./assets/driver-reporting.js?v=20261210-reporting1"],
       archive:["HeycarArchive","./assets/archive-download.js?v=20261120-1"],
+      mailPrint:["HeycarMailPrinting","./assets/mail-printing.js?v=20261210-1"],
       board:["HeycarBoardManagement","./assets/board-management.js?v=20261123-2"],
       excel: ["XLSX", "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"],
       screenshot: ["html2canvas", "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"],
@@ -1619,6 +1620,7 @@
   function requiredFeatureLibraries(){
     const view=state.admin?state.adminView:state.partner?state.partnerView:state.view;
     const names=[];
+    if(view==='mailManagement'&&state.admin)names.push(['mailPrint','HeycarMailPrinting']);
     if(view==='adminUsers'&&state.admin)names.push(['staff','HeycarStaffManagement']);
     if(view==='payments'&&state.admin)names.push(['payments','HeycarPayments']);
     if(state.admin&&['home','vehicleLoans','payments'].includes(view)||!state.admin&&!state.partner&&view==='payments')names.push(['officeFeatures','HeycarOfficeFeatures']);
@@ -5368,6 +5370,9 @@
     `;
   }
 
+  function mailPrintOptions() {
+    return {api:apiRequest,shipments:state.data.mail_shipments||[],isRoot:!!state.adminProfile?.is_super_admin,confirm:showConfirm,prompt:showPrompt,alert:showAlert};
+  }
   function adminMailManagement() {
     const recipients = [...(state.data.mail_recipients || [])].sort((a, b) =>
       String(a.company_name || "").localeCompare(String(b.company_name || ""), "zh-Hant")
@@ -5388,10 +5393,10 @@
       `<strong>${escapeHtml(mailRecipientName(item))}</strong><br><small>${escapeHtml(item.phone || "-")}</small>`,
       `<span class="mail-address-cell">${escapeHtml(mailFullAddress(item))}</span>`,
       escapeHtml(item.item_title || "-"),
-      item.printed_at ? fmtDateTime(item.printed_at) : `<span class="status pending">尚未列印</span>`,
+      `<span data-mail-print-status="${item.id}">${item.printed_at ? fmtDateTime(item.printed_at) : `<span class="status pending">尚未列印</span>`}</span>`,
       `<div class="actions">
         <button class="soft-btn" data-print-mail-label="${item.id}">列印標籤</button>
-        <button class="soft-btn" data-print-mail-sticker="${item.id}">貼紙列印</button>
+        <button class="soft-btn" data-print-mail-sticker="${item.id}">本機貼紙</button><button class="soft-btn" data-remote-mail="${item.id}">Xprint 遠端列印</button>
         <button class="soft-btn" data-modal="mailShipment" data-id="${item.id}">編輯</button>
         <button class="danger-btn" data-delete="mail_shipments:${item.id}">刪除</button>
       </div>`
@@ -5407,7 +5412,7 @@
           <button class="primary-btn" data-modal="mailShipment">新增寄件</button>
         </div>
       </div>
-      <section class="mail-dashboard">
+      <section id="mailPrintRoot"></section><section class="mail-dashboard">
         <article class="mail-stat-card">
           <span>地址簿</span>
           <strong>${recipients.filter((item) => item.active !== false).length}</strong>
@@ -6071,19 +6076,36 @@
       updateAdminChatDom();
       if (!window.matchMedia("(max-width: 700px)").matches) document.querySelector('#adminChatForm input')?.focus();
   }
-  async function openOfficeMail(){
+  async function openOfficeMail(onStatus){
     if(!state.admin||!adminCan('mailManagement'))return;
     const existing=document.querySelector('[data-office-mail-dialog]');if(existing){if(!existing.open)existing.showModal();return;}
     const owner=document.querySelector('#officeSpacePage .office3d-shell');if(!owner)return;
     const dialog=document.createElement('dialog');dialog.className='o-feature-dialog office-mail-dialog';dialog.dataset.officeMailDialog='';dialog.setAttribute('aria-label','寄信管理');
-    dialog.innerHTML='<header><h2>寄信管理</h2><button type="button" data-office-mail-close aria-label="關閉寄信管理">×</button></header><div class="office-mail-toolbar"><div class="actions"><button type="button" data-office-mail-tab="shipments">寄件紀錄</button><button type="button" data-office-mail-tab="recipients">地址簿</button></div><div class="office-mail-search"><input type="search" data-office-mail-search placeholder="搜尋收件人、地址或寄件內容" aria-label="搜尋寄件資料"><button type="button" data-office-mail-refresh aria-label="重新整理寄件資料">↻</button></div></div><div class="o-feature-body" data-office-mail-rows>正在取得寄件資料…</div><footer><span data-office-mail-count></span><button type="button" data-office-mail-page="-1">上一頁</button><button type="button" data-office-mail-page="1">下一頁</button></footer>';
+    dialog.innerHTML='<header><h2>寄信管理</h2><button type="button" data-office-mail-close aria-label="關閉寄信管理">×</button></header><div class="office-print-health"><p role="status" data-office-print-health>正在查詢列印站…</p><button type="button" data-office-print-refresh aria-label="更新列印站狀態">↻</button></div><div class="office-mail-toolbar"><div class="actions"><button type="button" data-office-mail-tab="shipments">寄件紀錄</button><button type="button" data-office-mail-tab="recipients">地址簿</button></div><div class="office-mail-search"><input type="search" data-office-mail-search placeholder="搜尋收件人、地址或寄件內容" aria-label="搜尋寄件資料"><button type="button" data-office-mail-refresh aria-label="重新整理寄件資料">↻</button></div></div><div class="o-feature-body" data-office-mail-rows>正在取得寄件資料…</div><footer><span data-office-mail-count></span><button type="button" data-office-mail-page="-1">上一頁</button><button type="button" data-office-mail-page="1">下一頁</button></footer>';
     owner.append(dialog);dialog.showModal();let tab='shipments',query='',page=1,busy=false;
     const done=()=>{dialog.close();dialog.remove();};dialog.addEventListener('cancel',e=>{e.preventDefault();done();});
+    async function readPrinterStatus(){
+      const label=dialog.querySelector('[data-office-print-health]');
+      const refresh=dialog.querySelector('[data-office-print-refresh]');
+      refresh.disabled=true;
+      try{
+        const result=await apiRequest('mail_print_list');
+        if(!dialog.isConnected)return;
+        const stations=(result.stations||[]).filter(station=>station.active);
+        const online=stations.filter(station=>Date.now()-Date.parse(station.last_seen_at)<120000);
+        const pending=(result.jobs||[]).filter(job=>job.status==='queued'||job.status==='claimed').length;
+        label.textContent=stations.length?'列印站 '+online.length+'／'+stations.length+' 在線 · 最近 50 筆中待出單 '+pending+' 筆':'尚未配對列印站';
+        onStatus?.(online.length?'online':stations.length?'offline':'unavailable');
+      }catch{
+        if(dialog.isConnected){label.textContent='無法取得列印站狀態，目前可使用本機列印';onStatus?.('unavailable');}
+      }finally{refresh.disabled=false;}
+    }
+    void readPrinterStatus();
     function draw(){
       if(!dialog.isConnected)return;const key=tab==='shipments'?'mail_shipments':'mail_recipients';
       const rows=[...(state.data[key]||[])].filter(r=>!query||[mailRecipientName(r),mailFullAddress(r),r.item_title,r.phone].some(v=>String(v||'').toLowerCase().includes(query))).sort((a,b)=>tab==='shipments'?String(b.created_at||'').localeCompare(String(a.created_at||'')):mailRecipientName(a).localeCompare(mailRecipientName(b),'zh-Hant'));
       const pages=Math.max(1,Math.ceil(rows.length/20));page=Math.max(1,Math.min(page,pages));
-      dialog.querySelector('[data-office-mail-rows]').innerHTML=rows.slice((page-1)*20,page*20).map(r=>'<article class="office-mail-row"><div><strong>'+escapeHtml(mailRecipientName(r))+'</strong><p>'+escapeHtml(r.item_title||'')+'</p><p>'+escapeHtml(mailFullAddress(r))+'</p><small>'+escapeHtml(tab==='shipments'?fmtDateTime(r.created_at):r.phone||'')+'</small></div><div class="actions"><button type="button" data-office-mail-print="label" data-id="'+escapeHtml(r.id)+'">列印標籤</button><button type="button" data-office-mail-print="sticker" data-id="'+escapeHtml(r.id)+'">貼紙列印</button></div></article>').join('')||'<p class="o-feature-empty">沒有符合的寄件資料</p>';
+      dialog.querySelector('[data-office-mail-rows]').innerHTML=rows.slice((page-1)*20,page*20).map(r=>'<article class="office-mail-row"><div><strong>'+escapeHtml(mailRecipientName(r))+'</strong><p>'+escapeHtml(r.item_title||'')+'</p><p>'+escapeHtml(mailFullAddress(r))+'</p><small>'+escapeHtml(tab==='shipments'?fmtDateTime(r.created_at):r.phone||'')+'</small></div><div class="actions"><button type="button" data-office-mail-print="label" data-id="'+escapeHtml(r.id)+'">列印標籤</button><button type="button" data-office-mail-print="sticker" data-id="'+escapeHtml(r.id)+'">本機貼紙</button>'+(tab==='shipments'?'<button type="button" data-office-remote-mail="'+escapeHtml(r.id)+'">Xprint 遠端列印</button>':'')+'</div></article>').join('')||'<p class="o-feature-empty">沒有符合的寄件資料</p>';
       dialog.querySelector('[data-office-mail-count]').textContent=rows.length+' 筆 · '+page+' / '+pages;
       dialog.querySelectorAll('[data-office-mail-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.officeMailTab===tab)));
       dialog.querySelector('[data-office-mail-page="-1"]').disabled=page<=1;dialog.querySelector('[data-office-mail-page="1"]').disabled=page>=pages;
@@ -6095,6 +6117,16 @@
       if(b.dataset.officeMailTab){tab=b.dataset.officeMailTab;page=1;draw();return;}
       if(b.dataset.officeMailPage){page+=Number(b.dataset.officeMailPage);draw();return;}
       if(b.hasAttribute('data-office-mail-refresh'))return refresh();
+      if(b.hasAttribute('data-office-print-refresh'))return readPrinterStatus();
+      if(b.dataset.officeRemoteMail){
+        b.disabled=true;
+        try{
+          const printing=await ensureOptionalLibrary('mailPrint');
+          if(dialog.isConnected)await printing.openShipment(b.dataset.officeRemoteMail,dialog,mailPrintOptions());
+        }catch(error){if(dialog.isConnected)dialog.querySelector('[data-office-print-health]').textContent=error.message;}
+        finally{b.disabled=false;}
+        return;
+      }
       if(!b.dataset.officeMailPrint||busy)return;const item=(state.data[tab==='shipments'?'mail_shipments':'mail_recipients']||[]).find(r=>r.id===b.dataset.id);if(!item)return;
       busy=true;b.disabled=true;dialog.close();
       try{const opened=b.dataset.officeMailPrint==='sticker'?printMailSticker(item):printMailLabel(item);if(!opened){dialog.remove();return;}if(dialog.isConnected)dialog.showModal();if(tab==='shipments'&&!item.printed_at)await update('mail_shipments',item.id,{printed_at:now()});draw();}
@@ -6110,12 +6142,12 @@
   async function mountOfficeSpacePage(){
     const root=document.getElementById('officeSpacePage');if(!state.admin||state.adminView!=='officeSpace'||!root||officeSpaceHost===root)return;
     disposeOfficeSpace();officeSpaceHost=root;const mountId=officeSpaceMountId,current=()=>officeSpaceHost===root&&root.isConnected&&state.admin&&state.adminView==='officeSpace'&&officeSpaceMountId===mountId;let controller;fitOfficeSpacePage();
-    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261210-overview1';document.head.append(link);}
-      const {mount}=await import('./assets/office-3d.mjs?v=20261210-overview1');if(!current())return;await ensureAdminWorkspaceData('home');if(!current())return;
+    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261211-office2';document.head.append(link);}
+      const {mount}=await import('./assets/office-3d.mjs?v=20261211-office2');if(!current())return;await ensureAdminWorkspaceData('home');if(!current())return;
       const shared=await apiRequest('office_space_load');if(!current())return;
       const people=(state.data.admin_users||[]).filter(p=>p.active!==false).map(p=>({id:p.id,name:p.name,avatar_url:avatarProfiles.find(a=>a.actor_id===p.id&&a.actor_type==='admin')?.avatar_url||p.avatar_url||''})),me=currentAdminChatId();if(!people.some(p=>p.id===me))people.unshift({id:me,name:currentAdminChatName(),avatar_url:avatarProfiles.find(a=>a.actor_id===me&&a.actor_type==='admin')?.avatar_url||state.adminProfile?.avatar_url||(me==='super-admin'?'./assets/heycar-afide-logo.png':'')});
       const sharedPeople=(shared.people||[]).map(p=>({...p,active:true,avatar_url:people.find(x=>x.id===p.id)?.avatar_url||''}));for(const p of people)if(!sharedPeople.some(x=>x.id===p.id))sharedPeople.push(p);
-      controller=await mount(root,{people:sharedPeople,me,sharedLayout:shared.layout,sharedRevision:shared.revision,onSaveShared:payload=>apiRequest('office_space_save',payload),onLoadShared:()=>apiRequest('office_space_load'),announcements:state.data.staff_announcements||[],calendar:state.data.staff_calendar_events||[],shortcuts:Object.entries(adminNavLabels).filter(([key])=>['home','vehicleLoans'].includes(key)||adminCan(key)),onNavigate:key=>document.querySelector('[data-admin-view="'+CSS.escape(key)+'"]')?.click(),onLoadParking:()=>apiRequest('quick_loan_parking'),onParkingOpen:async(vehicle,refresh)=>{await ensureOptionalLibrary('officeFeatures');if(!current())return;const ownId=state.adminProfile?.is_super_admin?'super-admin':state.adminProfile?.id,loan=(vehicle.loans||[]).find(l=>l.status==='approved'&&!l.actual_return_at&&new Date(l.borrow_at)<=new Date()&&(state.adminProfile?.is_super_admin||l.borrower===ownId));return window.HeycarOfficeFeatures.openQuick({api:apiRequest,isRoot:!!state.adminProfile?.is_super_admin,ownId,initialPlate:vehicle.plate_no,vehicleId:vehicle.id,initialMode:loan?'return':'borrow',onLoan:l=>{const old=(state.data.vehicle_loans||[]).find(x=>x.id===l.id);if(old)Object.assign(old,l);else (state.data.vehicle_loans ||= []).unshift(l);void refresh();},onClose:refresh});},onPrinter:adminCan('mailManagement')?openOfficeMail:null,onBoard:adminCan('boardManagement')?()=>document.querySelector('[data-admin-view=boardManagement]')?.click():null,onCalendar:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-calendar')?.scrollIntoView({block:'start',behavior:'smooth'});},onAnnouncements:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-notice-board')?.scrollIntoView({block:'start',behavior:'smooth'});},identity:'admin:'+me,canEdit:shared.can_edit===true,onChat:id=>{void openAdminStaffConversation(id);}});if(!current())controller?.dispose();else{officeSpaceController=controller;fitOfficeSpacePage();}
+      controller=await mount(root,{people:sharedPeople,me,sharedLayout:shared.layout,sharedRevision:shared.revision,onSaveShared:payload=>apiRequest('office_space_save',payload),onLoadShared:()=>apiRequest('office_space_load'),announcements:state.data.staff_announcements||[],calendar:state.data.staff_calendar_events||[],shortcuts:Object.entries(adminNavLabels).filter(([key])=>['home','vehicleLoans'].includes(key)||adminCan(key)),onNavigate:key=>document.querySelector('[data-admin-view="'+CSS.escape(key)+'"]')?.click(),onLoadParking:()=>apiRequest('quick_loan_parking'),onParkingOpen:async(vehicle,refresh)=>{await ensureOptionalLibrary('officeFeatures');if(!current())return;const ownId=state.adminProfile?.is_super_admin?'super-admin':state.adminProfile?.id,loan=(vehicle.loans||[]).find(l=>l.status==='approved'&&!l.actual_return_at&&new Date(l.borrow_at)<=new Date()&&(state.adminProfile?.is_super_admin||l.borrower===ownId));return window.HeycarOfficeFeatures.openQuick({api:apiRequest,isRoot:!!state.adminProfile?.is_super_admin,ownId,initialPlate:vehicle.plate_no,vehicleId:vehicle.id,initialMode:loan?'return':'borrow',onLoan:l=>{const old=(state.data.vehicle_loans||[]).find(x=>x.id===l.id);if(old)Object.assign(old,l);else (state.data.vehicle_loans ||= []).unshift(l);void refresh();},onClose:refresh});},onPrinter:adminCan('mailManagement')?openOfficeMail:null,onStatus:availability=>apiRequest('office_space_status',{availability}),onBoard:adminCan('boardManagement')?()=>document.querySelector('[data-admin-view=boardManagement]')?.click():null,onCalendar:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-calendar')?.scrollIntoView({block:'start',behavior:'smooth'});},onAnnouncements:()=>{document.querySelector('[data-admin-view=home]')?.click();document.querySelector('.staff-notice-board')?.scrollIntoView({block:'start',behavior:'smooth'});},identity:'admin:'+me,canEdit:shared.can_edit===true,onChat:id=>{void openAdminStaffConversation(id);}});if(!current())controller?.dispose();else{officeSpaceController=controller;fitOfficeSpacePage();}
     }catch(error){if(!current())return;root.innerHTML='<p class="office-loading">辦公室載入失敗，請點選空間重試。</p>';officeSpaceHost=null;}
   }
   function adminHome() {
@@ -6416,6 +6448,7 @@
     const todayRoot=document.getElementById('serviceTodayRoot');if(todayRoot)ensureOptionalLibrary('serviceManagement').then(()=>{if(todayRoot.isConnected)window.HeycarServiceManagement.mountToday(todayRoot,{api:apiRequest,identity:state.apiSession});}).catch(()=>{if(todayRoot.isConnected)todayRoot.innerHTML='';});
     const noticeRoot=document.getElementById('staffNotificationRoot');if(noticeRoot)ensureOptionalLibrary('notifications').then(()=>{if(noticeRoot.isConnected)window.HeycarStaffNotifications.mountBell(noticeRoot,{api:apiRequest,identity:state.apiSession,navigate:(view,id)=>{if(view==='driverOffboarding'&&id)state.offboardingCaseId=id;document.querySelector('[data-admin-view="'+view+'"]')?.click();}});}).catch(()=>{if(noticeRoot.isConnected){noticeRoot.innerHTML='<button class="ghost-btn" type="button" aria-label="通知載入失敗，點選重試">通知重試</button>';noticeRoot.querySelector('button').onclick=render;}});
     if(state.adminView==='adminUsers')window.HeycarStaffManagement.mount(document.getElementById('staffDepartmentsRoot'),{data:state.data,api:apiRequest,catalog:adminPermissionCatalog(),enabled:adminPermissionEnabled,confirm:showConfirm,alert:showAlert,mountNotifications:root=>ensureOptionalLibrary('notifications').then(()=>window.HeycarStaffNotifications.mountManagement(root,{api:apiRequest,users:state.data.admin_users||[],confirm:showConfirm,enabled:adminPermissionEnabled,catalog:{departments:state.data.staff_departments||[]}})),onReload:async()=>{workspaceReady.delete('adminUsers');await ensureAdminWorkspaceData('adminUsers');render();}});
+    if(state.adminView==='mailManagement')window.HeycarMailPrinting.mount(document.getElementById('mailPrintRoot'),mailPrintOptions());
     if(state.adminView==='accidentManagement')window.HeycarAccidents.mount(document.getElementById('accidentManagementRoot'),{api:apiRequest});
     if(state.adminView==='driverOffboarding')window.HeycarOffboarding.mount(document.getElementById('driverOffboardingRoot'),{api:apiRequest,canApprove:adminCan('driverOffboardingApprove'),alert:showAlert,initialCaseId:state.offboardingCaseId,onChanged:()=>window.HeycarStaffNotifications?.invalidate()});
     if(state.adminView==='driverOffboarding')delete state.offboardingCaseId;
@@ -10534,6 +10567,7 @@
 
   document.addEventListener("click", async (e) => {
     const target = e.target.closest("button, a");
+    if(target?.dataset.remoteMail){void window.HeycarMailPrinting.openShipment(target.dataset.remoteMail);return;}
         const quickLoan=e.target.closest('[data-quick-loan]');if(quickLoan){window.HeycarOfficeFeatures.openQuick({api:apiRequest,isRoot:!!state.adminProfile?.is_super_admin,ownId:state.adminProfile?.is_super_admin?'super-admin':state.adminProfile?.id,onLoan:l=>{const old=state.data.vehicle_loans.find(x=>x.id===l.id);if(old)Object.assign(old,l);else state.data.vehicle_loans.unshift(l);render();}});return;}
     const paymentButton=e.target.closest('[data-driver-payment]');if(paymentButton){const p=state.data.payment_notices.find(p=>p.id===paymentButton.dataset.id);if(!p)return;const ctx={api:apiRequest,confirm:showConfirm,prompt:showPrompt,onPayment:n=>{Object.assign(p,n);render();}};try{if(paymentButton.dataset.driverPayment==='report')window.HeycarOfficeFeatures.reportPayment(p,ctx);else{paymentButton.disabled=true;await window.HeycarOfficeFeatures.paymentAction(p,paymentButton.dataset.driverPayment,ctx);}}catch(error){await showAlert(error.message);}finally{paymentButton.disabled=false;}return;}
     if(target?.dataset.maintenanceTab){state.driverMaintenanceTab=target.dataset.maintenanceTab;render();return;}
