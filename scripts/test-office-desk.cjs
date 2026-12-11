@@ -5,6 +5,14 @@ const createPreview=require('./preview-office-features-db.cjs');
 (async()=>{
  const {initialSeats}=await import('../assets/office-3d.mjs');
  const {deskDay,plantHealth}=await import('../assets/office-desk.mjs');
+ const {fitsDesk,resolveDeskLayout}=await import('../assets/office-desk-layout.mjs');
+ assert.equal(fitsDesk('A','plant',{x:.45,z:.31},{}),false,'old position overlaps fixed mouse');
+ for(const zone of ['A','E','F']){
+  const resolved=resolveDeskLayout(zone,{toy:'robot',plant:'monstera',fish:'betta'});
+  assert.deepEqual(Object.keys(resolved),['toy','plant','fish']);
+  for(const [kind,point] of Object.entries(resolved))assert(fitsDesk(zone,kind,point,resolved));
+ }
+
  assert.equal(deskDay(new Date('2026-12-11T16:00:00Z')),'2026-12-12');
  assert.equal(plantHealth('daisy','2026-12-10','2026-12-10'),'fresh');
  assert.equal(plantHealth('daisy','2026-12-10','2026-12-11'),'thirsty');
@@ -57,6 +65,23 @@ const createPreview=require('./preview-office-features-db.cjs');
   decor=ok(await action(member,{revision:5,operation:'toy',item:null})).decoration;
   assert.deepEqual(ok(await read(member)).decorations,[decor],'empty desks retain their revision after reload');
   assert.equal(ok(await action(member,{revision:6,operation:'toy',item:'moon-cat'})).decoration.toy,'moon-cat');
+  decor=ok(await action(member,{revision:7,operation:'fish',item:'goldfish'})).decoration;
+  assert.equal(decor.fish,'goldfish');
+  assert.equal(decor.fed_on,null,'can feed immediately after adding tank');
+  decor=ok(await action(member,{revision:8,operation:'feed'})).decoration;
+  assert.equal(decor.fed_on,deskDay());
+  assert.equal(ok(await action(member,{revision:9,operation:'feed'})).decoration.revision,9);
+  const positions={fish:{x:-.635,z:-.34}};
+  assert.equal((await action(member,{revision:9,operation:'placement',positions:{fish:{x:12,z:0}}})).status,400);
+  assert.equal((await action(member,{revision:9,operation:'placement',positions:{unknown:{x:0,z:0}}})).status,400);
+  assert.equal((await action(root,{revision:9,operation:'placement',positions})).status,403);
+  decor=ok(await action(member,{revision:9,operation:'placement',positions})).decoration;
+  assert.deepEqual(decor.positions,positions);
+  assert.equal(decor.fish,'goldfish');
+  assert.equal(decor.toy,'moon-cat');
+  assert.equal(decor.fed_on,deskDay());
+  assert.deepEqual(ok(await read(root)).decorations,[decor]);
+
 
   const after=ok(await read(root));
   assert.deepEqual(after.layout,baseline.layout);
@@ -65,6 +90,6 @@ const createPreview=require('./preview-office-features-db.cjs');
   await assert.rejects(helper.db.query("select office_desk_decor_read('super-admin')"),/permission denied/);
   await assert.rejects(helper.db.query('select * from office_desk_decorations'),/permission denied/);
   await helper.db.exec('reset role');
-  console.log('PASS: assigned-owner controls, shared read, time-zone rollover, watering, dead plants, replanting, empty state retries and unchanged shared seat layout.');
+  console.log('PASS: assigned-owner controls, shared read, time-zone rollover, watering, dead plants, replanting, empty state retries, fish feeding, layout positions and unchanged shared seating.');
  }finally{await helper.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

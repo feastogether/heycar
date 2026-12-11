@@ -38,7 +38,17 @@ if(webgl){
  await drawer.getByRole('button',{name:'月光抱抱貓',exact:true}).click();
  await drawer.getByRole('button',{name:'小雛菊',exact:true}).click();
  await drawer.getByText('今天已澆水',{exact:true}).waitFor();
- assert.deepEqual(await p.evaluate(()=>officeHarness.getSceneInfo().desks.find(row=>row.id==='A5')),{id:'A5',toy:'moon-cat',plant:'daisy',health:'fresh',drawerOpen:true});
+ await drawer.getByRole('button',{name:'小金魚',exact:true}).click();
+ await drawer.getByRole('button',{name:'餵魚',exact:true}).click();
+ await drawer.getByText('今天已餵食',{exact:true}).waitFor();
+ await drawer.getByRole('button',{name:'調整擺放位置',exact:true}).click();
+ const oldX=await p.evaluate(()=>officeHarness.getSceneInfo().desks.find(d=>d.id==='A5').positions.fish.x);
+ await drawer.locator('[data-desk-marker=fish]').press('ArrowLeft');
+ await drawer.getByRole('button',{name:'儲存位置',exact:true}).click();
+ await drawer.getByText('已儲存位置',{exact:true}).waitFor();
+ assert.equal(await p.evaluate(()=>officeHarness.getSceneInfo().desks.find(d=>d.id==='A5').positions.fish.x),oldX-.025);
+
+ assert(await p.evaluate(()=>{const desk=officeHarness.getSceneInfo().desks.find(row=>row.id==='A5');return desk.toy==='moon-cat'&&desk.plant==='daisy'&&desk.health==='fresh'&&desk.drawerOpen;}));
  await drawer.getByRole('button',{name:'完成',exact:true}).click();
  await p.waitForFunction(()=>!officeHarness.getSceneInfo().desks.find(row=>row.id==='A5').drawerOpen);
  await p.locator('[data-o-view=plan]').click();await p.waitForFunction(()=>!window.officeHarness.getSceneInfo().animating);await p.locator('[data-o-avatar-seat=A5] small').waitFor({timeout:5000});let state=await p.evaluate(()=>window.officeHarness.getSceneInfo());const lamp=state.deskTargets.find(t=>t.id==='A5'&&t.action==='lamp'),rect=await p.locator('.o-stage canvas').boundingBox();assert.deepEqual(state.lamps.find(l=>l.id==='A5'),{id:'A5',on:true,litShade:true,litDesk:true});
@@ -58,7 +68,7 @@ await p.waitForFunction(()=>!window.officeHarness.getSceneInfo().animating);
 state=await p.evaluate(()=>window.officeHarness.getSceneInfo());const phone=state.deskTargets.find(t=>t.id==='A5'&&t.action==='phone');await p.mouse.click(rect.x+phone.x,rect.y+phone.y);await p.getByRole('dialog',{name:'撥給同事'}).waitFor({timeout:6000});assert.equal(await p.locator('[data-of-person]').count(),2);await p.locator('.o-feature-dialog [data-of-close]').first().click();
 await p.mouse.move(rect.x+rect.width*.5,rect.y+rect.height*.5);await p.mouse.down();await p.mouse.move(rect.x+rect.width*.5,rect.y+rect.height*.95,{steps:10});await p.mouse.up();state=await p.evaluate(()=>window.officeHarness.getSceneInfo());assert(state.position[1]>=.35);assert.equal(state.ceiling,false,'overview ceiling never covers seats');assert.equal(state.chairs.length,24,'one chair for each seat');assert.deepEqual(state.figures,await p.evaluate(()=>window.officeHarness.getLayout().seats.filter(seat=>seat.person_id).map(seat=>seat.id)),'only assigned seats have a person');assert.equal(new Set(state.chairs.map(c=>c.id)).size,24);for(let i=0;i<state.chairs.length;i++)for(let j=i+1;j<state.chairs.length;j++){const a=state.chairs[i].position,b=state.chairs[j].position;assert(Math.hypot(a[0]-b[0],a[2]-b[2])>.5,'chairs do not overlap');}await p.locator('[data-o-view=overview]').click();await p.waitForTimeout(700);}
 await p.locator('[data-o-light]').selectOption('warm');await p.locator('[data-o-light]').selectOption('day');
-assert.deepEqual(errors,[]);await p.addInitScript(()=>{if(location.pathname==='/'&&!localStorage.getItem('afide-view-state'))localStorage.setItem('afide-view-state',JSON.stringify({type:'admin',adminView:'home'}));});await p.route('**/assets/office-3d.mjs?v=20261211-desk1',async route=>{
+assert.deepEqual(errors,[]);await p.addInitScript(()=>{if(location.pathname==='/'&&!localStorage.getItem('afide-view-state'))localStorage.setItem('afide-view-state',JSON.stringify({type:'admin',adminView:'home'}));});await p.route('**/assets/office-3d.mjs?v=20261211-desk2',async route=>{
  const response=await route.fetch();
  await route.fulfill({response,body:(await response.text()).replace('return {dispose,close,refreshParking,','return window.officeAppHarness={dispose,close,refreshParking,')});
  });

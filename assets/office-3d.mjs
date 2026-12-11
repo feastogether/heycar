@@ -1,4 +1,4 @@
-import {deskDay,openDeskDrawer,plantHealth} from './office-desk.mjs?v=20261211-desk1';
+import {deskDay,openDeskDrawer,plantHealth} from './office-desk.mjs?v=20261211-desk2';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const availabilityLabels={available:'可聯絡',busy:'忙碌',away:'暫離'};
@@ -48,7 +48,7 @@ export async function mount(root,options={}){
  if(!shared&&me){
   try{const row=JSON.parse(localStorage.getItem(decorKey));if(row)decorations.set(me,row);}catch{}
  }
- let deskDrawer=null,deskDate=deskDay();
+ let deskDrawer=null,deskActionBusy=false,deskDate=deskDay();
  function refreshDesk(){
   deskDate=deskDay();
   scene?.updateDesk(decorations,deskDate);
@@ -61,34 +61,64 @@ export async function mount(root,options={}){
   }
   deskDrawer?.refresh();
  }
- function openDrawer(seat,waterFirst){
-  if(deskDrawer)return;
+ async function changeDesk(seat,operation,value){
   const owner=seat.person_id;
-  const editable=Boolean(me&&owner===me);
+  if(!me||owner!==me)throw Error('只能照顧自己的桌面擺設');
+  if(deskActionBusy)throw Error('桌面正在儲存，請稍候');
+  deskActionBusy=true;
+  try{
+   const current=decorations.get(owner)||{};
+   let row;
+   if(shared){
+    if(!decorAvailable||!options.onSaveDecoration)throw Error('桌面資料暫時無法使用，請重新整理。');
+    const payload=operation==='placement'?{positions:value}:{item:value};
+    const result=await options.onSaveDecoration({seat:seat.id,revision:current.revision??0,operation,...payload});
+    row=result.decoration;
+   }else{
+    row={...current,owner_id:owner};
+    switch(operation){
+     case 'toy':row.toy=value;break;
+     case 'plant':row.plant=value;row.watered_on=value?deskDay():null;break;
+     case 'fish':row.fish=value;row.fed_on=null;break;
+     case 'water':
+     case 'replant':row.watered_on=deskDay();break;
+     case 'feed':row.fed_on=deskDay();break;
+     case 'placement':row.positions=value;break;
+    }
+    localStorage.setItem(decorKey,JSON.stringify(row));
+   }
+   if(dead)return;
+   decorations.set(owner,row);
+   refreshDesk();
+   if(operation==='feed')scene?.feedFish(seat.id);
+  }finally{deskActionBusy=false;}
+ }
+ function openDrawer(seat,waterFirst){
+  if(deskDrawer||deskActionBusy)return;
   scene?.toggleDrawer(seat.id,true);
   deskDrawer=openDeskDrawer(shell,{
-   name:seat.name,editable,waterFirst,
-   read:()=>decorations.get(owner)||{},
-   change:async(operation,item)=>{
-    let row;
-    const current=decorations.get(owner)||{};
-    if(shared){
-     if(!decorAvailable||!options.onSaveDecoration)throw Error('桌面資料暫時無法使用，請重新整理。');
-     const result=await options.onSaveDecoration({seat:seat.id,revision:current.revision??0,operation,item});
-     row=result.decoration;
-    }else{
-     row={...current,owner_id:owner};
-     if(operation==='toy')row.toy=item;
-     else if(operation==='plant'){row.plant=item;row.watered_on=item?deskDay():null;}
-     else row.watered_on=deskDay();
-     localStorage.setItem(decorKey,JSON.stringify(row));
-    }
-    if(dead)return;
-    decorations.set(owner,row);
-    refreshDesk();
-   },
+   name:seat.name,editable:Boolean(me&&seat.person_id===me),zone:seat.zone,waterFirst,
+   read:()=>decorations.get(seat.person_id)||{},
+   change:(operation,value)=>changeDesk(seat,operation,value),
    onClose:()=>{scene?.toggleDrawer(seat.id,false);deskDrawer=null;},
   });
+ }
+ async function careForDesk(seat,kind){
+  if(!me||seat.person_id!==me){say('只能照顧自己桌上的盆栽和魚');return;}
+  if(deskActionBusy)return;
+  const decor=decorations.get(me)||{};
+  const today=deskDay();
+  const fish=kind==='fish';
+  if(!decor[kind])return;
+  if(!fish&&plantHealth(decor.plant,decor.watered_on,today)==='dead'){
+   openDrawer(seat,true);
+   return;
+  }
+  if((fish?decor.fed_on:decor.watered_on)===today){say(fish?'今天已餵魚':'今天已澆水');return;}
+  try{
+   await changeDesk(seat,fish?'feed':'water');
+   if(!dead)say(fish?'已餵魚':'已澆水');
+  }catch(error){if(!dead)say(error.message||'照顧記錄無法儲存');}
  }
  const button=(attr,text,k='',cls='')=>'<button type="button" '+attr+' class="'+cls+'">'+(k?icon(k):'')+text+'</button>';
  root.innerHTML='<section class="office3d-shell"><header class="o-head"><div class="o-brand"><img src="./assets/heycar-icon.svg" alt="">HEYCAR</div><div class="o-heading"><h1>我們的辦公室</h1><small>以座位，連結每一位夥伴</small></div><span class="o-design-tag">互動辦公室</span>'+(options.onClose?button('data-o-close aria-label="關閉辦公室"','','close','o-icon'):'')+'</header><nav class="o-toolbar" aria-label="辦公室操作">'+button('data-o-view="overview" aria-pressed="true"','全景','overview')+button('data-o-view="parking" aria-pressed="false"','停車')+button('data-o-view="huaxin" aria-pressed="false"','華信')+button('data-o-view="fuzhong" aria-pressed="false"','府中')+button('data-o-view="plan" aria-pressed="false"','平面','plan')+button('data-o-mine','我的座位','seat')+(me?button('data-o-my-desk hidden','桌面'):'')+(options.onStatus&&me?button('data-o-my-status','我的狀態'):'')+(shared?button('data-o-refresh aria-label="重新整理座位表"','','refresh','o-icon'):'')+'<span class="o-divider"></span>'+button('data-o-zoom="in" aria-label="放大"','','plus','o-icon')+button('data-o-zoom="out" aria-label="縮小"','','minus','o-icon')+'<span class="o-spacer"></span>'+(options.canEdit?button('data-o-seats','座位','list','o-mobile-seats'):'')+(options.canEdit?button('data-o-edit aria-pressed="false"','編輯座位','edit')+button('data-o-save disabled','儲存','save','o-primary'):'')+'<select data-o-light aria-label="燈光風格"><option value="day">日光</option><option value="warm">暖光</option><option value="evening">夜間</option></select>'+(options.canEdit?button('data-o-export','匯出'):'')+(options.canEdit?button('data-o-import','匯入'):'')+'<input class="o-file" type="file" accept="application/json,.json" data-o-file></nav><div class="o-main"><div class="o-stage"><div class="o-labels"></div><div class="o-overlay"><strong data-o-view-label>辦公室全景</strong><span>24 席 · 含府中辦公室</span></div><div class="o-bottom"><span>比例待確認 · 右側兩間獨立辦公室</span><span class="o-status" role="status">'+esc(loadError||'拖曳旋轉 · 滾輪縮放')+'</span></div></div><aside class="o-sidebar" aria-label="座位配置"><div class="o-side-heading"><h2>座位配置</h2><span data-o-count></span></div><div class="o-selection" data-o-detail></div><div data-o-seat-list></div></aside></div></section>';
@@ -147,7 +177,12 @@ export async function mount(root,options={}){
  },{signal:abort.signal});
  const featureDialogs=new Set();
  function openDesk(action,id){choose(id);
-  if(action==='drawer'||action==='plant'){const seat=seats.find(s=>s.id===id);if(seat)openDrawer(seat,action==='plant');return;}
+  if(action==='drawer'||action==='plant'||action==='fish'){
+   const seat=seats.find(s=>s.id===id);
+   if(seat&&action==='drawer')openDrawer(seat);
+   else if(seat)void careForDesk(seat,action);
+   return;
+  }
   if(action==='lamp'){scene?.toggleLamp(id);say('已切換 '+seats.find(s=>s.id===id)?.code+' 桌燈');return;}openFeature(action);}
  function openFeature(kind,personId){
   if(dead)return;if(kind.startsWith('parking:')){const vehicle=parkingRows.find(v=>v.id===kind.slice(8));if(vehicle&&options.onParkingOpen)void (async()=>{const opened=await options.onParkingOpen(vehicle,refreshParking);if(dead)opened?.close();else parkingDialog=opened;})();return;}if((kind==='printer'||kind==='mailTray')&&options.onPrinter){void options.onPrinter(status=>scene?.setPrinterStatus(status),kind==='mailTray');return;}if(kind==='board'&&options.onBoard){void (async()=>{if(await close())options.onBoard();})();return;}const calendarView=kind==='calendar',titles={person:personName(personId),announcements:'內部公布欄',calendar:'亞菲得行事曆',board:'看板管理',printer:'寄件標籤列印',mailTray:'送件托盤',keys:'公務車鑰匙櫃',phone:'撥給同事',computer:'常用功能',files:'文件功能',notes:'本機便條'},title=titles[kind]||'辦公桌',dialog=document.createElement('dialog');dialog.className='o-feature-dialog';dialog.setAttribute('aria-label',title);featureDialogs.add(dialog);shell.append(dialog);
@@ -201,6 +236,6 @@ export async function mount(root,options={}){
  const deskTimer=setInterval(checkDeskDay,60000);
  document.addEventListener('visibilitychange',checkDeskDay,{signal:abort.signal});
  syncNames();list();renderDetail();refreshDesk();observer=new MutationObserver(()=>{if(!root.isConnected)dispose();});observer.observe(document.body,{childList:true,subtree:true});
- try{const {createScene}=await import('./office-3d-scene.mjs?v=20261211-desk1');if(dead)return{dispose};scene=createScene(stage,{seats,people,announcements:options.announcements||[],calendar:options.calendar||[],lampIsOn,onLampChange:rememberLamp,onFeature:openFeature,onDesk:openDesk,onPerson:id=>{const personId=seats.find(seat=>seat.id===id)?.person_id;if(personId)openFeature('person',personId);},onSeat:id=>{choose(id);if(options.canEdit&&innerWidth<761)shell.classList.add('o-show-seats');},onError:fail});scene.select(selected);refreshDesk();void refreshParking();void refreshAvailability();const own=seats.find(s=>s.person_id===me);if(own)choose(own.id);}catch(e){fail('請使用支援 WebGL 2 的瀏覽器，或開啟硬體加速。');console.warn('Office 3D unavailable:',e.message);}
+ try{const {createScene}=await import('./office-3d-scene.mjs?v=20261211-desk2');if(dead)return{dispose};scene=createScene(stage,{seats,people,announcements:options.announcements||[],calendar:options.calendar||[],lampIsOn,onLampChange:rememberLamp,onFeature:openFeature,onDesk:openDesk,onPerson:id=>{const personId=seats.find(seat=>seat.id===id)?.person_id;if(personId)openFeature('person',personId);},onSeat:id=>{choose(id);if(options.canEdit&&innerWidth<761)shell.classList.add('o-show-seats');},onError:fail});scene.select(selected);refreshDesk();void refreshParking();void refreshAvailability();const own=seats.find(s=>s.person_id===me);if(own)choose(own.id);}catch(e){fail('請使用支援 WebGL 2 的瀏覽器，或開啟硬體加速。');console.warn('Office 3D unavailable:',e.message);}
  return {dispose,close,refreshParking,hasUnsavedChanges:()=>!dead&&(dirty||saving),getLayout:()=>clone({version:layoutVersion,seats}),getSceneInfo:()=>scene?.info()};
 }

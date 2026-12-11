@@ -106,3 +106,13 @@
 .o-plant-care:is([data-health=thirsty],[data-health=dead]){background:#f9efe3;color:#6a492e}
 .o-desk-drawer footer p{margin:0 auto 0 0;font-size:12px}
 @media(max-width:390px){.o-desk-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.o-desk-layout-surface{position:relative;width:100%;aspect-ratio:1.8;background:#eae0d0;border:1px solid #bcae9b;border-radius:9px;touch-action:none;overflow:hidden}
+.o-desk-layout-surface :is(.o-desk-obstacle,button){position:absolute;transform:translate(-50%,-50%);min-height:0;display:grid;place-items:center;padding:0;line-height:1;white-space:nowrap}
+.o-desk-obstacle{border:1px solid #b6a995;border-radius:4px;background:#ded1bd;color:#655643;font-size:10px;pointer-events:none}
+.o-desk-layout-surface button{z-index:1;cursor:grab;border:1px solid #4b7460;background:#f5fbf4;font-size:11px}
+.o-desk-layout-surface button[aria-pressed=true]{background:#376550;color:#fff}
+.o-desk-layout-surface button.blocked{background:#963e38;border-color:#963e38;color:#fff}
+.o-desk-layout-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px;margin-top:10px}
+.o-desk-layout-hint{margin:0 0 10px;font-size:12px;color:#596b64}
+.o-desk-arrange{justify-self:start}
