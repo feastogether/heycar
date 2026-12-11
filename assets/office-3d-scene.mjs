@@ -58,13 +58,19 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
  // Low cabinets on the left, with metal handles and binders.
  for(let i=1;i<5;i++){const z=-4.8+i*2;box(scene,.65,.85,1.65,-5.62,.43,z,paper);box(scene,.73,.06,1.72,-5.62,.9,z,white);for(const dz of [-.4,.4]){box(scene,.03,.7,.74,-5.275,.45,z+dz,white);box(scene,.04,.035,.25,-5.25,.61,z+dz,steel);}if(i%2===0)for(let b=0;b<5;b++)box(scene,.25,.3,.05,-5.6,1.08,z-.5+b*.09,[steel,green,gold][b%3]);}
  // Replace the C01-side cabinet with a full-size office multifunction copier.
- const copier=new T.Group();copier.position.set(-5.46,0,-4.86);copier.rotation.y=Math.PI/2;scene.add(copier);
+ const copier=new T.Group();copier.position.set(-5.48,0,-5.78);copier.rotation.y=0;scene.add(copier);
  const copierBody=rounded(copier,.82,.87,.94,0,.51,0,white,.035);copierBody.userData.feature='printer';pickables.push(copierBody);rounded(copier,.77,.13,.91,0,1.01,0,dark,.02);
  rounded(copier,.79,.065,.88,0,1.10,-.02,white,.015);rounded(copier,.51,.1,.58,-.07,1.18,-.10,white,.02);box(copier,.35,.018,.3,-.07,1.24,-.1,dark);
  for(let i=0;i<3;i++){const y=.23+i*.22;rounded(copier,.76,.2,.028,0,y,.484,paper,.01);rounded(copier,.27,.025,.025,0,y+.045,.507,steel,.007);}
  box(copier,.46,.095,.045,-.08,.89,.479,dark);rounded(copier,.48,.025,.24,-.08,.83,.58,steel,.01);box(copier,.37,.008,.22,-.08,.85,.56,white);
  const control=rounded(copier,.25,.17,.035,.23,1.14,.43,dark,.01);control.rotation.x=-.35;const controlScreen=box(copier,.20,.11,.009,.23,1.15,.455,mat('#8fb8b2',{emissive:'#5b9b94',emissiveIntensity:.3}));controlScreen.rotation.x=-.35;
  for(const x of [-.29,.29])for(const z of [-.34,.34]){const wheel=cylinder(copier,.045,.045,x,.045,z,dark);wheel.rotation.z=Math.PI/2;}
+ const shredder=new T.Group();shredder.position.set(-4.72,0,-5.93);scene.add(shredder);
+ rounded(shredder,.37,.52,.37,0,.27,0,dark,.029);
+ rounded(shredder,.39,.075,.38,0,.565,0,steel,.014);
+ box(shredder,.25,.008,.027,0,.606,0,mat('#141a1a'));
+ rounded(shredder,.23,.32,.014,0,.24,.19,chairMat,.012);
+ box(shredder,.035,.009,.025,.13,.607,.087,gold);
  const sign=canvasTexture((ctx,w,h)=>{ctx.fillStyle='#3d5449';ctx.fillRect(0,0,w,h);ctx.fillStyle='#eee4ce';ctx.textAlign='left';ctx.font='bold 32px sans-serif';ctx.fillText('公布欄',25,43);const notices=[...announcements].sort((a,b)=>Number(b.pinned)-Number(a.pinned)).slice(0,3);for(let i=0;i<3;i++){ctx.fillStyle=['#f6f0d9','#e2e8dc','#f1e4d1'][i];ctx.fillRect(22,65+i*57,w-44,47);ctx.fillStyle='#49584c';ctx.font='18px sans-serif';ctx.fillText((notices[i]?.title||['公司消息','團隊公告','點選查看內部公告'][i]).slice(0,23),35,95+i*57);}},512,256);const signMat=mat('#ffffff',{map:sign});const bulletinWall=new T.Group();bulletinWall.position.set(-5.91,0,.05);bulletinWall.rotation.y=Math.PI/2;scene.add(bulletinWall);feature('announcements',box(bulletinWall,2.6,1.3,.06,0,1.85,0,signMat),[-5.78,2.68,.05],'公布欄');
  // Local Taipei clock: no API calls; repaint only when the displayed minute changes.
  const clockWall=new T.Group();clockWall.position.set(-5.9,0,-2.2);clockWall.rotation.y=Math.PI/2;scene.add(clockWall);const clockFrame=rounded(clockWall,1.3,.52,.09,0,2.13,0,dark,.025);let clockContext,lastClockMinute=null,clockText='';
@@ -75,10 +81,30 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
  const screenTexture=canvasTexture((ctx,w,h)=>{ctx.fillStyle='#183d47';ctx.fillRect(0,0,w,h);ctx.fillStyle='#2f655e';ctx.fillRect(0,0,w,23);ctx.fillStyle='#c6d4bb';ctx.font='bold 12px sans-serif';ctx.fillText('HEY!CAR',12,16);ctx.fillStyle='#e9eee5';ctx.fillRect(15,38,w-30,h-55);for(let i=0;i<4;i++){ctx.fillStyle=i%2?'#f1f4ed':'#dde6d9';ctx.fillRect(20,45+i*22,w-40,19);ctx.fillStyle='#6b8e7c';ctx.fillRect(26,50+i*22,35,8);}},256,160);
  const panelTexture=canvasTexture((ctx,w,h)=>{ctx.fillStyle='#c2c7bf';ctx.fillRect(0,0,w,h);ctx.fillStyle='#818b84';for(let y=6;y<h;y+=12)for(let x=6;x<w;x+=12){ctx.beginPath();ctx.arc(x,y,1.1,0,Math.PI*2);ctx.fill();}},128,128);panelTexture.wrapS=panelTexture.wrapT=T.RepeatWrapping;panelTexture.repeat.set(3,1);const panelMat=mat('#f0f2ed',{map:panelTexture,metalness:.25,roughness:.7});
  const monitorScreen=mat('#ffffff',{map:screenTexture,emissive:'#2c574d',emissiveIntensity:.23});
- function plant(x,z){const g=new T.Group();g.position.set(x,0,z);scene.add(g);cylinder(g,.2,.38,0,.19,0,mat('#bbb8a4'));for(let i=0;i<8;i++){const leaf=new T.Mesh(new T.SphereGeometry(.16,8,8),green);leaf.scale.set(.55,2.1,.45);leaf.position.set(Math.sin(i*2.4)*.16,.64+Math.sin(i)*.09,Math.cos(i*2.4)*.16);leaf.rotation.z=Math.sin(i)*.5;g.add(leaf);}}
- plant(-5.35,5.65);plant(3.6,-5.6);plant(5.15,-5.7);
+ function plant(x,z,height=0){const g=new T.Group();g.position.set(x,height,z);scene.add(g);cylinder(g,.2,.38,0,.19,0,mat('#bbb8a4'));for(let i=0;i<8;i++){const leaf=new T.Mesh(new T.SphereGeometry(.16,8,8),green);leaf.scale.set(.55,2.1,.45);leaf.position.set(Math.sin(i*2.4)*.16,.64+Math.sin(i)*.09,Math.cos(i*2.4)*.16);leaf.rotation.z=Math.sin(i)*.5;g.add(leaf);}}
+ const keyWall=new T.Group();keyWall.position.set(-5.94,0,5.58);keyWall.rotation.y=Math.PI/2;scene.add(keyWall);
+ box(keyWall,1.26,1.6,.13,0,1.28,-.07,wall);
+ const keyCase=rounded(keyWall,.74,.61,.16,0,1.54,.06,steel,.032);
+ rounded(keyWall,.66,.51,.035,0,1.54,.148,paper,.014);
+ cylinder(keyWall,.035,.03,.24,1.53,.19,gold).rotation.x=Math.PI/2;
+ for(const [x,y] of [[-.18,1.63],[-.04,1.63],[.10,1.63],[-.18,1.45],[-.04,1.45],[.10,1.45]]){
+  const ring=new T.Mesh(new T.TorusGeometry(.021,.006,6,10),gold);ring.position.set(x,y,.177);keyWall.add(ring);
+  box(keyWall,.015,.058,.012,x,y-.048,.183,gold);
+  box(keyWall,.032,.012,.012,x+.009,y-.068,.183,gold);
+ }
+ feature('keys',keyCase,[-5.75,1.54,5.58],'公務車鑰匙櫃');
+ box(scene,.12,.73,.54,-6.02,1.17,4.24,wall);
+ box(scene,.46,.06,.62,-5.74,1.33,4.24,wood);
+ plant(-5.71,4.24,1.36);plant(3.6,-5.6);plant(5.15,-5.7);
  // Canon-style visual proxy; actual label output is configured separately for Xprint.
- const printerCabinet=new T.Group();printerCabinet.position.set(-1.3,0,5.6);printerCabinet.scale.setScalar(.72);scene.add(printerCabinet);rounded(printerCabinet,.68,.86,.7,0,.43,0,paper,.02);for(let i=0;i<3;i++){const y=.15+i*.26;rounded(printerCabinet,.62,.23,.025,0,y,.362,white,.009);rounded(printerCabinet,.25,.028,.035,0,y+.03,.39,mat('#c8bea2'),.01);}cylinder(printerCabinet,.022,.015,.25,.76,.38,steel);const printer=rounded(printerCabinet,.64,.28,.52,0,1.01,0,dark,.035);rounded(printerCabinet,.61,.035,.46,0,1.165,-.015,dark,.015);rounded(printerCabinet,.35,.065,.23,0,1.205,-.04,dark,.018);box(printerCabinet,.43,.035,.015,0,.985,.268,mat('#090d0e'));rounded(printerCabinet,.43,.014,.17,0,.894,.34,dark,.009);box(printerCabinet,.09,.012,.06,-.22,1.188,.13,steel);const led=new T.Mesh(new T.SphereGeometry(.009,10,8),mat('#88e6dc',{emissive:'#5fd8d4',emissiveIntensity:.7}));led.position.set(.25,1.16,.17);printerCabinet.add(led);const canon=canvasTexture((ctx,w,h)=>{ctx.fillStyle='#252e2c';ctx.fillRect(0,0,w,h);ctx.fillStyle='#f1f1e9';ctx.textAlign='center';ctx.font='bold 30px serif';ctx.fillText('Canon',w/2,45);},256,64);box(printerCabinet,.2,.05,.012,0,1.04,.268,mat('#ffffff',{map:canon}));feature('printer',printer,[-1.3,1.12,5.6],'標籤列印');
+ const printerCabinet=new T.Group();printerCabinet.position.set(-1.38,0,4.77);printerCabinet.scale.setScalar(.72);scene.add(printerCabinet);rounded(printerCabinet,.68,.86,.7,0,.43,0,paper,.02);for(let i=0;i<3;i++){const y=.15+i*.26;rounded(printerCabinet,.62,.23,.025,0,y,.362,white,.009);rounded(printerCabinet,.25,.028,.035,0,y+.03,.39,mat('#c8bea2'),.01);}cylinder(printerCabinet,.022,.015,.25,.76,.38,steel);const printer=rounded(printerCabinet,.64,.28,.52,0,1.01,0,dark,.035);rounded(printerCabinet,.61,.035,.46,0,1.165,-.015,dark,.015);rounded(printerCabinet,.35,.065,.23,0,1.205,-.04,dark,.018);box(printerCabinet,.43,.035,.015,0,.985,.268,mat('#090d0e'));rounded(printerCabinet,.43,.014,.17,0,.894,.34,dark,.009);box(printerCabinet,.09,.012,.06,-.22,1.188,.13,steel);const led=new T.Mesh(new T.SphereGeometry(.009,10,8),mat('#88e6dc',{emissive:'#5fd8d4',emissiveIntensity:.7}));led.position.set(.25,1.16,.17);printerCabinet.add(led);const canon=canvasTexture((ctx,w,h)=>{ctx.fillStyle='#252e2c';ctx.fillRect(0,0,w,h);ctx.fillStyle='#f1f1e9';ctx.textAlign='center';ctx.font='bold 30px serif';ctx.fillText('Canon',w/2,45);},256,64);box(printerCabinet,.2,.05,.012,0,1.04,.268,mat('#ffffff',{map:canon}));feature('printer',printer,[-1.38,.85,4.77],'標籤列印');
+ const tray=new T.Group();tray.position.set(-1.60,.805,4.35);scene.add(tray);
+ const trayBase=rounded(tray,.34,.036,.28,0,0,0,dark,.011);
+ for(const x of [-.159,.159])box(tray,.022,.073,.26,x,.044,0,dark);
+ box(tray,.31,.064,.02,0,.038,-.125,dark);
+ rounded(tray,.26,.028,.185,0,.04,-.006,paper,.004);
+ box(tray,.20,.009,.06,0,.059,.036,white);
+ feature('mailTray',trayBase,[-1.60,.87,4.35],'送件托盤');
  const ceiling=new T.Group();scene.add(ceiling);ceiling.visible=false;
  for(let x=-5.4;x<6;x+=1.2)for(let z=-5.7;z<6.3;z+=1.2){const light=(Math.round((x+5.4)/1.2)%3===0&&Math.round((z+5.7)/1.2)%3===1);box(ceiling,1.18,.035,1.18,x,2.95,z,light?mat('#fffbe6',{emissive:'#fff8d7',emissiveIntensity:.8}):white).castShadow=false;}
  const fuzhong=new T.Group();scene.add(fuzhong);
@@ -142,9 +168,20 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   box(g,.4,.018,.13,-.04,.8,.17,dark);box(g,.06,.025,.09,.33,.8,.18,dark);const notebook=box(g,.18,.018,.24,-.43,.8,.08,paper);notebook.userData={deskAction:'notes',seatId:seat.id};pickables.push(notebook);cylinder(g,.04,.1,.48,.85,-.13,gold);
   for(let b=0;b<3;b++){const folder=box(g,.05,.27,.23,.43+b*.058,.94,-.23,[green,gold,steel][b]);folder.userData={deskAction:'files',seatId:seat.id};pickables.push(folder);}
   const phone=box(g,.17,.035,.19,-.62,.8,-.12,dark);box(g,.035,.025,.19,-.68,.83,-.12,dark);for(let row=0;row<3;row++)for(let col=0;col<3;col++)box(g,.018,.005,.018,-.64+col*.023,.823,-.17+row*.03,steel);phone.userData={deskAction:'phone',seatId:seat.id};pickables.push(phone);const phoneHit=box(g,.26,.08,.28,-.62,.85,-.12,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));phoneHit.userData={deskAction:'phone',seatId:seat.id};pickables.push(phoneHit);materials.push(phoneHit.material);
-  cylinder(g,.105,.025,.61,.805,.1,dark);beam(g,[.61,.83,.1],[.50,.99,.08],.013,steel);beam(g,[.50,.99,.08],[.64,1.15,.04],.013,steel);
-  const lampShade=new T.Group();lampShade.position.set(.66,1.16,.06);lampShade.rotation.x=-.35;g.add(lampShade);
-  const shade=new T.Mesh(new T.CylinderGeometry(.05,.123,.136,24,1,true),lampShell);lampShade.add(shade);shade.castShadow=true;
+  cylinder(g,.11,.028,.61,.804,.1,lampShell);
+  const elbow=[.49,1.02,.08],head=[.64,1.18,.045];
+  for(const offset of [-.014,.014]){
+   const z=.10+offset;
+   beam(g,[.61,.826,z],[elbow[0],elbow[1],elbow[2]+offset],.009,lampShell);
+   beam(g,[elbow[0],elbow[1],elbow[2]+offset],[head[0],head[1],head[2]+offset],.009,lampShell);
+  }
+  const hinge=cylinder(g,.022,.05,...elbow,steel);hinge.rotation.x=Math.PI/2;
+  beam(g,[.58,.855,.103],[.51,.99,.085],.005,steel);
+  const lampShade=new T.Group();lampShade.position.set(.665,1.174,.066);lampShade.rotation.x=-.43;g.add(lampShade);
+  for(const [top,bottom,height,y] of [[.047,.074,.041,.0645],[.074,.123,.109,-.0105]]){
+   const shade=new T.Mesh(new T.CylinderGeometry(top,bottom,height,24,1,true),lampShell);
+   shade.position.y=y;shade.castShadow=true;lampShade.add(shade);
+  }
   const rim=new T.Mesh(new T.TorusGeometry(.122,.005,6,24),lampShell);rim.rotation.x=Math.PI/2;rim.position.y=-.065;lampShade.add(rim);
   const glow=mat('#fff5dc',{emissive:'#ffe6ba',emissiveIntensity:.65}),bulb=new T.Mesh(new T.RingGeometry(0,.112,24),glow);bulb.rotation.x=Math.PI/2;bulb.position.y=-.057;lampShade.add(bulb);
   const lampHit=box(g,.26,.28,.24,.61,1.08,.1,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));lampHit.userData={deskAction:'lamp',seatId:seat.id};pickables.push(lampHit);materials.push(lampHit.material);lamps.set(seat.id,{material:glow,on:true});

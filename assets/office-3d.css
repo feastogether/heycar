@@ -89,3 +89,7 @@
 @media(max-width:600px){.o-stage .o-parking-card{padding:3px 5px;min-width:65px}.o-parking-card strong{font-size:13px}.o-parking-card span{font-size:9px;max-width:75px}}
 
 .o-stage .o-world-feature[hidden]{display:none}
+
+.o-key-cars{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
+.o-key-cars button{display:grid;gap:6px;text-align:left}
+.o-key-cars span{font-size:12px;color:#596c63}
