@@ -1,12 +1,15 @@
 import * as T from './vendor/office-three.mjs?v=20261213-dayuan9';
-import {drawParkingVehicle} from './office-vehicle-models.mjs?v=20261213-dayuan9';
+import {drawParkingVehicle} from './office-vehicle-models.mjs?v=20261213-cartrial1';
+
+const detailedModels=new Set(['staria','compact-suv','vito','granvia']);
+let detailModule;
 
 const parkingX=-3,vergeX=-12.7,vergeWidth=.55;
 export const parkingWestEdge=parkingX+vergeX-vergeWidth/2;
 
 // All geometry and textures are local. Vehicle occupancy comes from the loan service.
 export function createParking(scene,{vehicles=[],feature,removeFeature,request,site="huaxin",origin=parkingX,host,vehicleReflections}){
- const root=new T.Group();root.position.x=origin;scene.add(root);let resources=[],keys=[],rows=[],plateMeshes=[];
+ const root=new T.Group();root.position.x=origin;scene.add(root);let resources=[],keys=[],rows=[],plateMeshes=[],cars=[],pending=false;
  const baysPerFloor=4,deckY=1.98;
  let page=0,mechanical=false,pages=1;
  const pager=host?document.createElement('nav'):null;
@@ -34,11 +37,48 @@ export function createParking(scene,{vehicles=[],feature,removeFeature,request,s
  function texture(text,bg,fg,w=512,h=128){const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=fg;ctx.font='bold 65px sans-serif';ctx.fillText(text, w/2,h/2,w-24);const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;resources.push(t);return material('#ffffff',{map:t});}
  function car(parent,v,index){
   const g=new T.Group();parent.add(g);g.position.set(-9.15,0,0);g.rotation.y=Math.PI/2;
-  const model=drawParkingVehicle({T,group:g,vehicle:v,index,material,block,resources,reflections:vehicleReflections});
-  if(v.plate_no)plateMeshes.push(block(g,.51,.155,.018,0,.51,model.plateZ,texture(v.plate_no,'#f5f3e9','#25343e'),.004));
+  const base=new T.Group();g.add(base);
+  const model=drawParkingVehicle({T,group:base,vehicle:v,index,material,block,resources,reflections:vehicleReflections});
+  if(v.plate_no){
+   const scale=base.scale.x;
+   plateMeshes.push(block(g,.51*scale,.155*scale,.018*scale,0,.51*scale,model.plateZ*scale,texture(v.plate_no,'#f5f3e9','#25343e'),.004*scale));
+  }
+  if(detailedModels.has(model.id))cars.push({root:g,base,vehicle:v,index,id:model.id,fine:null,wanted:false});
   return model.id;
  }
- function clear(){for(const key of keys)removeFeature(key);keys=[];plateMeshes=[];root.clear();for(const r of resources)r.dispose();resources=[];}
+ const center=new T.Vector3(),projected=new T.Vector3();
+ function detailView(camera,enabled){
+  let next;
+  for(const car of cars){
+   car.wanted=false;
+   if(enabled&&root.visible){
+    car.root.getWorldPosition(center);
+    projected.copy(center).project(camera);
+    car.wanted=camera.position.distanceToSquared(center)<27**2
+      &&Math.abs(projected.x)<1.2&&Math.abs(projected.y)<1.2&&Math.abs(projected.z)<1;
+   }
+   car.base.visible=!car.wanted||!car.fine;
+   if(car.fine)car.fine.visible=car.wanted;
+   else if(car.wanted&&!next)next=car;
+  }
+  if(!next||pending)return;
+  pending=true;
+  const load=()=>{
+   if(!cars.includes(next)||!next.wanted){pending=false;request(false);return;}
+   detailModule??=import('./office-vehicle-detail.mjs?v=20261213-cartrial1').catch(()=>null);
+   detailModule.then(module=>{
+    if(!module||!cars.includes(next)||!next.wanted||!root.visible)return;
+    const fine=new T.Group();
+    drawParkingVehicle({T,group:fine,vehicle:next.vehicle,index:next.index,material,block,resources,reflections:vehicleReflections,detail:module.detailedVehicle(next.id)});
+    next.root.add(fine);
+    next.fine=fine;
+    next.base.visible=false;
+    request(false);
+   }).finally(()=>{pending=false;});
+  };
+  setTimeout(load,0);
+ }
+ function clear(){cars=[];for(const key of keys)removeFeature(key);keys=[];plateMeshes=[];root.clear();for(const r of resources)r.dispose();resources=[];}
  function update(next=[]){
   vehicles=[...next].sort((a,b)=>Number(!!a.regular)-Number(!!b.regular)||Number(!!a.stale)-Number(!!b.stale)||String(a.plate_no||a.driver).localeCompare(String(b.plate_no||b.driver))||a.id.localeCompare(b.id));
   draw();
@@ -129,5 +169,5 @@ export function createParking(scene,{vehicles=[],feature,removeFeature,request,s
   resizePlates();
  }
  update(vehicles);
- return {setVisible:value=>{root.visible=value;if(pager)pager.hidden=!value||!mechanical&&pages===1;},update,info:()=>rows,dispose(){mobile.removeEventListener('change',resizePlates);clear();pager?.remove();root.removeFromParent();}};
+ return {detailView,detailCount:()=>cars.filter(car=>car.fine?.visible).length,setVisible:value=>{root.visible=value;if(pager)pager.hidden=!value||!mechanical&&pages===1;},update,info:()=>rows,dispose(){mobile.removeEventListener('change',resizePlates);clear();pager?.remove();root.removeFromParent();}};
 }

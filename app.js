@@ -6208,7 +6208,7 @@
     const root=document.getElementById('officeSpacePage');if(!state.admin||state.adminView!=='officeSpace'||!root||officeSpaceHost===root)return;
     disposeOfficeSpace();officeSpaceHost=root;const mountId=officeSpaceMountId,current=()=>officeSpaceHost===root&&root.isConnected&&state.admin&&state.adminView==='officeSpace'&&officeSpaceMountId===mountId;let controller;fitOfficeSpacePage();
     try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261213-dayuan9';document.head.append(link);}
-      const module=import('./assets/office-3d.mjs?v=20261213-dayuan9').then(office=>{
+      const module=import('./assets/office-3d.mjs?v=20261213-cartrial1').then(office=>{
         if(current())void office.prepareScene().catch(()=>{});
         return office;
       });
@@ -9804,12 +9804,33 @@
       : "此車尚無可對應的目前駕駛，請選擇本次通知司機。";
   }
 
+  function appointmentTimeField(item) {
+    const format = minutes => String(Math.floor(minutes / 60) % 24).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0");
+    const options = [["", "未指定"]];
+    for (let minutes = 0; minutes < 1440; minutes += 30) {
+      options.push([format(minutes), format(minutes) + "–" + format(minutes + 30)]);
+    }
+    const original = item.event_time || "";
+    const scheduled = fleetServiceTypes.has(item.event_type);
+    const start = /:00(?:\.0+)?$/.test(original) && original.length > 5 ? original.slice(0, 5) : original;
+    if (start && item.id && !options.some(([value]) => value === start)) {
+      options.push([start, start.slice(0, 5) + "（原預約）"]);
+    }
+    return `<div class="field">
+      <label for="calendarEventTime">時間</label>
+      <input ${scheduled ? "hidden disabled" : 'id="calendarEventTime"'} data-calendar-clock name="event_time" type="time" step="any" value="${escapeHtml(original)}">
+      <select ${scheduled ? 'id="calendarEventTime"' : "hidden disabled"} data-calendar-slot name="event_time">
+        ${options.map(([value, label]) => `<option value="${escapeHtml(value)}" ${value === start ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}
+      </select>
+    </div>`;
+  }
+
   function calendarEventForm(item) {
     const vehicle = state.data.vehicles.find(row => row.id === item.vehicle_id);
     const driverId = item.id ? item.driver_id : item.driver_id || currentMaintenanceDriver(vehicle)?.id || "";
     const driver = state.data.drivers.find(row => row.id === driverId);
     return input("event_date", "日期", formDate(item.event_date) || today(), "date", true) +
-      input("event_time", "時間", item.event_time || "", "time") +
+      appointmentTimeField(item) +
       select("event_type", "類型", item.event_type || "other", [["maintenance", "保養"], ["repair", "維修"], ["tires", "調胎"], ...((item.id&&["maintenance","repair","tires"].includes(item.event_type))?[]:[["other", "其他"]])]) +
       fleetOptions("fleet_name", "通知車商", item.fleet_name) +
       vehiclePlatePicker(item, "車牌") +
@@ -12240,6 +12261,23 @@
   });
 
   document.addEventListener("change", async (e) => {
+    if (e.target.matches('select[name="event_type"]')) {
+      const clock = e.target.form?.querySelector("[data-calendar-clock]");
+      const slot = e.target.form?.querySelector("[data-calendar-slot]");
+      if (clock && slot) {
+        const scheduled = fleetServiceTypes.has(e.target.value);
+        if (scheduled) {
+          const value = clock.value.replace(/^(\d{2}:\d{2}):00(?:\.0+)?$/, "$1");
+          slot.value = Array.from(slot.options).some(option => option.value === value) ? value : "";
+        } else {
+          clock.value = slot.value;
+        }
+        clock.disabled = clock.hidden = scheduled;
+        slot.disabled = slot.hidden = !scheduled;
+        (scheduled ? clock : slot).removeAttribute("id");
+        (scheduled ? slot : clock).id = "calendarEventTime";
+      }
+    }
     if (e.target.matches("[data-fleet-calendar-month]")) {
       if (/^\d{4}-\d{2}$/.test(e.target.value)) {
         state.calendarMonth = e.target.value + "-01";
