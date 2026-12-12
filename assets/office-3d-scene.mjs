@@ -1,9 +1,9 @@
-import {createDayuanLounge} from './office-dayuan-scene.mjs?v=20261213-stacker1';
-import {createOfficeHighway} from './office-highway.mjs?v=20261213-stacker1';
-import * as T from './vendor/office-three.mjs';
-import {OrbitControls} from './vendor/office-three.mjs';
+import {createDayuanLounge} from './office-dayuan-scene.mjs?v=20261213-dayuan9';
+import {createOfficeHighway} from './office-highway.mjs?v=20261213-dayuan9';
+import * as T from './vendor/office-three.mjs?v=20261213-dayuan9';
+import {OrbitControls} from './vendor/office-three.mjs?v=20261213-dayuan9';
 import {createDeskAccessories} from './office-desk-model.mjs?v=20261213-stacker1';
-import {createParking,parkingWestEdge} from './office-parking-scene.mjs?v=20261213-stacker1';
+import {createParking,parkingWestEdge} from './office-parking-scene.mjs?v=20261213-dayuan9';
 
 export function officeClockParts(now=new Date()){
  return {time:new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now),date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(now).replaceAll('-','/')};
@@ -95,15 +95,6 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
    const plate=document.createElement('strong'),status=document.createElement('span');
    plate.textContent=parkingDetails.plate;
    status.textContent=parkingDetails.status;
-   if(parkingDetails.level){
-    const level=document.createElement('i');
-    level.className='o-parking-level';
-    level.textContent=parkingDetails.code;
-    level.dataset.level=parkingDetails.level;
-    level.setAttribute('aria-hidden','true');
-    label.append(level);
-    label.title=title;
-   }
    label.append(plate);
    if(parkingDetails.status)label.append(status);
    if(parkingDetails.stale){
@@ -252,7 +243,7 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   const dayuanSeat=seat.zone==='G';
   const laptopSeat=fuzhongSeat||dayuanSeat;
   if(fuzhongSeat)fuzhong.add(g);
-  if(dayuanSeat)dayuan.group.add(g);
+  if(dayuanSeat)dayuan.reception.add(g);
   const executive=seat.zone==='E';if(!dayuanSeat){rounded(g,executive?2.1:1.62,.055,executive?1.1:.9,0,.76,0,executive?wood:fuzhongSeat?deskOak:white,.018);if(executive)for(const x of [-.8,.8])rounded(g,.4,.69,.85,x,.35,0,wood);for(const x of [-.7,.7])box(g,.055,.72,.055,x,.37,.24,steel);if(!laptopSeat)box(g,1.48,.44,.025,0,.44,-.31,paper);}
   if(!executive&&!laptopSeat){box(g,.03,.46,.9,-.825,.99,0,steel);box(g,.035,.3,.87,-.825,1.04,0,paper);box(g,1.63,.035,.035,0,1.235,-.475,steel);box(g,1.62,.25,.035,0,.89,-.475,panelMat);box(g,1.62,.19,.035,0,1.11,-.475,glass);
   // Fine horizontal strips make the aluminum/glass partition recognizable.
@@ -330,8 +321,19 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   sightRay.set(camera.position,sightDirection.normalize());
   return !sightRay.intersectObjects(sightBlockers,false).some(hit=>objectVisible(hit.object));
  }
- const parkingLot=createParking(scene,{vehicles:parking,feature,removeFeature,request,host});
- const dayuanParking=createParking(scene,{feature,removeFeature,request,site:'dayuan',origin:dayuanX+18.3,host});
+ const vehicleReflections=canvasTexture((ctx,w,h)=>{
+  const sky=ctx.createLinearGradient(0,0,0,h);
+  sky.addColorStop(0,'#eef3fa');sky.addColorStop(.42,'#bbc8d8');
+  sky.addColorStop(.56,'#475362');sky.addColorStop(1,'#29313a');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+  const panel=ctx.createRadialGradient(w*.31,h*.24,4,w*.31,h*.24,w*.27);
+  panel.addColorStop(0,'rgba(255,252,238,.98)');panel.addColorStop(1,'rgba(255,252,238,0)');
+  ctx.fillStyle=panel;ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='rgba(247,252,255,.65)';ctx.fillRect(w*.61,h*.19,w*.28,h*.088);
+ },256,128);
+ vehicleReflections.mapping=T.EquirectangularReflectionMapping;
+ const parkingLot=createParking(scene,{vehicles:parking,feature,removeFeature,request,host,vehicleReflections});
+ const dayuanParking=createParking(scene,{feature,removeFeature,request,site:'dayuan',origin:dayuanX+18.3,host,vehicleReflections});
  dayuan.group.visible=false;dayuanParking.setVisible(false);
 
  const highway=showHighway?createOfficeHighway({T,scene,box,rounded,cylinder,mat,labelLayer,request:()=>request(false),left:parkingWestEdge,right:dayuanX+12.55}):null;
@@ -350,7 +352,9 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
  function targetView(mode,id,immediate=false){
   renderer.shadowMap.needsUpdate=true;
   const seat=seats.find(item=>item.id===id);currentMode=mode;host.dataset.oSceneMode=mode;
-  camera.fov=mode==='seat'?52:42;camera.updateProjectionMatrix();
+  camera.fov=mode==='seat'?52:42;
+  camera.near=mode==='seat'?.05:.72;
+  camera.updateProjectionMatrix();
   controls.minPolarAngle=mode==='plan'?.015:mode==='seat'?.25:.14;
   controls.minDistance=mode==='seat'?.6:5;
   controls.maxDistance=mode==='overview'?235:120;

@@ -151,6 +151,3 @@
 .o-stage[data-o-moving] canvas{cursor:grabbing}
 .o-parking-pager[data-parking-site=huaxin]{left:12px;right:auto}
 .o-parking-pager button[hidden]{display:none}
-.o-parking-level{font-size:9px;font-style:normal;font-weight:800;border-radius:3px;background:#eae5d8;color:#29353d;padding:0 3px;white-space:nowrap}
-.o-parking-level[data-level="2"]{background:#efbb56;color:#29261c}
-@media(max-width:480px){.o-parking-level{font-size:8px;padding:0 2px}}

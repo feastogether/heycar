@@ -33,7 +33,7 @@ export function parkingVehicleProfile(vehicle){
  return profiles.find(({match})=>match.test(identity))||sedan;
 }
 
-export function drawParkingVehicle({T,group,vehicle,index,material,block,resources}){
+export function drawParkingVehicle({T,group,vehicle,index,material,block,resources,reflections}){
  const profile=parkingVehicleProfile(vehicle);
  const [length,width,height,wheelbase]=profile.size;
  const [rearBase,rearTop,frontTop,frontBase]=profile.cabin.map(value=>value*length);
@@ -42,9 +42,9 @@ export function drawParkingVehicle({T,group,vehicle,index,material,block,resourc
  const palette=['#e2e4e6','#273947','#85929b','#d8d3c7'];
  const finishKey=String(vehicle.id||vehicle.plate_no||index);
  const paintIndex=[...finishKey].reduce((sum,char)=>(sum*31+char.charCodeAt(0))>>>0,0)%palette.length;
- const paint=material(palette[paintIndex],{metalness:.36,roughness:.26});
- const rubber=material('#202627'),trim=material('#333e44'),chrome=material('#bbc4c7',{metalness:.57,roughness:.24});
- const glass=material('#263e4e',{metalness:.27,roughness:.20,side:T.DoubleSide});
+ const paint=material(palette[paintIndex],{metalness:.47,roughness:.23,envMap:reflections||null,envMapIntensity:.82});
+ const rubber=material('#202627'),trim=material('#333e44'),chrome=material('#c9d0d4',{metalness:.68,roughness:.22,envMap:reflections||null,envMapIntensity:.86});
+ const glass=material('#293d4d',{metalness:.36,roughness:.16,side:T.DoubleSide,envMap:reflections||null,envMapIntensity:.88});
  const head=material('#f7f5dd',{emissive:'#eae2bf',emissiveIntensity:.2}),tail=material('#b12e3c',{emissive:'#b12931',emissiveIntensity:.10});
 
  function surface(points,indices,finish){
@@ -70,19 +70,34 @@ export function drawParkingVehicle({T,group,vehicle,index,material,block,resourc
   for(let i=1;i<sides-1;i++)indices.push(0,i+1,i,last,last+i,last+i+1);
   surface(points,indices,finish);
  }
- function bodyRing(z,w,top,bottom){
-  const bevel=Math.min(.13,(top-bottom)*.3);
-  return [[-.83*w,bottom,z],[.83*w,bottom,z],[w,bottom+bevel,z],[w,top-bevel,z],[.84*w,top,z],[-.84*w,top,z],[-w,top-bevel,z],[-w,bottom+bevel,z]];
+ function bodyRing(z,w,top,bottom,flank=bottom){
+  const bevel=Math.min(.15,(top-bottom)*.32),mid=Math.min(flank+.07,top-bevel-.028);
+  return [[-.74*w,bottom,z],[.74*w,bottom,z],[.92*w,flank,z],[w,mid,z],[w,top-bevel,z],
+   [.95*w,top-bevel*.40,z],[.79*w,top,z],[0,top+bevel*.21,z],[-.79*w,top,z],[-.95*w,top-bevel*.40,z],
+   [-w,top-bevel,z],[-w,mid,z],[-.92*w,flank,z]];
  }
  const van=height>1.72;
- loft([
-  bodyRing(-end,halfWidth*.89,belt-(van?.05:.13),.40),
-  bodyRing(-end+.19,halfWidth*.98,belt-.025,.32),
-  bodyRing(rearBase+.09,halfWidth,belt,.32),
-  bodyRing(frontBase-.05,halfWidth*.97,belt,.32),
-  bodyRing(end-.26,halfWidth*.96,belt-(van?.075:.11),.32),
-  bodyRing(end,halfWidth*.84,belt-(van?.12:.17),.40)
- ],paint);
+ const contour=[
+  [-end,.86,belt-(van?.065:.13),.41],
+  [-end+.14,.96,belt-.045,.35],
+  [rearBase+.16,1,belt,.33],
+  [frontBase-.12,.99,belt,.33],
+  [end-.30,.96,belt-(van?.070:.12),.34],
+  [end-.09,.89,belt-(van?.10:.16),.38],
+  [end,.81,belt-(van?.14:.23),.41]
+ ].sort((a,b)=>a[0]-b[0]);
+ const offsets=[-.40,-.32,-.23,0,.23,.32,.40],axles=[-wheelbase/2,wheelbase/2];
+ const stations=[...new Set([...contour.map(row=>row[0]),...axles.flatMap(axle=>offsets.map(offset=>axle+offset))])].sort((a,b)=>a-b);
+ const lerp=(a,b,t)=>a+(b-a)*t;
+ loft(stations.map(z=>{
+  const next=contour.findIndex(row=>row[0]>=z);
+  const after=contour[Math.max(0,next)],before=contour[Math.max(0,next-1)];
+  const t=before===after?0:(z-before[0])/(after[0]-before[0]);
+  const w=lerp(before[1],after[1],t)*halfWidth,top=lerp(before[2],after[2],t),bottom=lerp(before[3],after[3],t);
+  const nearest=Math.min(...axles.map(axle=>Math.abs(axle-z)));
+  const arch=nearest<.40?.36+Math.sqrt(.40*.40-nearest*nearest):bottom;
+  return bodyRing(z,w,top,bottom,Math.min(top-.17,Math.max(bottom,arch)));
+ }),paint);
  block(group,width*.81,.10,.12,0,.40,end-.006,trim,.028);
  block(group,width*.77,.09,.12,0,.42,-end+.02,trim,.026);
 
@@ -94,7 +109,23 @@ export function drawParkingVehicle({T,group,vehicle,index,material,block,resourc
  const cabinWidth=halfWidth*profile.glass;
  const rear=cabinRing(rearBase,cabinWidth,belt-.022,rearTop,upperWidth,roofHeight-.08);
  const front=cabinRing(frontBase,cabinWidth,belt-.022,frontTop,upperWidth,roofHeight);
- loft([rear,front],glass);
+ loft([rear,front],paint);
+ const glassPoints=[],glassFaces=[];
+ function windowPanel(corners,from,to,low,high,offset){
+  const across=(u,v)=>corners[0].map((_,axis)=>lerp(lerp(corners[0][axis],corners[1][axis],u),lerp(corners[3][axis],corners[2][axis],u),v)+offset[axis]);
+  const start=glassPoints.length,round=.038;
+  for(const [u,v] of [[from+round,low],[to-round,low],[to,low+.08],[to,high-.08],[to-round,high],[from+round,high],[from,high-.08],[from,low+.08]])glassPoints.push(across(u,v));
+  for(let i=1;i<7;i++)glassFaces.push(start,start+i,start+i+1);
+ }
+ windowPanel(front,.075,.925,.10,.94,[0,0,.017]);
+ windowPanel(rear,.13,.87,.14,.89,[0,0,-.017]);
+ for(const side of [-1,1]){
+  const left=side===-1;
+  const sideCorners=left?[rear[0],front[0],front[3],rear[3]]:[rear[1],front[1],front[2],rear[2]];
+  const segments=van?[[.045,.35],[.375,.60],[.63,.956]]:[[.095,.48],[.516,.944]];
+  for(const [from,to] of segments)windowPanel(sideCorners,from,to,.14,.91,[side*.022,0,0]);
+ }
+ surface(glassPoints,glassFaces,glass);
  loft([
   bodyRing(rearTop-.03,upperWidth,roofHeight-.03,roofHeight-.17),
   bodyRing(rearTop+.12,upperWidth*1.05,height-.005,roofHeight-.15),
@@ -108,8 +139,6 @@ export function drawParkingVehicle({T,group,vehicle,index,material,block,resourc
  const shutline=material('#526367',{roughness:.56});
  const gap=(frontBase-rearBase)*.34;
  for(const side of [-1,1]){
-  const pillar=block(group,.082,(roofHeight-belt)*.93,.045,side*(upperWidth+cabinWidth)/2,(belt+roofHeight)/2,frontBase-gap,.035,trim,.01);
-  pillar.rotation.z=side*.20;
   block(group,.22,.10,.15,side*(halfWidth+.03),belt+.04,frontBase+.01,paint,.045);
   block(group,.024,.066,.104,side*(halfWidth+.143),belt+.044,frontBase-.005,glass,.015);
   const doorLine=frontBase-gap*.79;
@@ -117,8 +146,8 @@ export function drawParkingVehicle({T,group,vehicle,index,material,block,resourc
   block(group,.035,.035,.18,side*(halfWidth+.01),belt-.15,doorLine+.13,chrome,.012);
   if(van)block(group,.028,.026,(frontBase-rearBase)*.51,side*halfWidth,belt-.21,rearBase+(frontBase-rearBase)*.32,shutline,.008);
   for(const z of [-wheelbase/2,wheelbase/2]){
-   for(const [radius,w,finish,position] of [[.36,.21,rubber,halfWidth-.08],[.226,.035,chrome,halfWidth+.034],[.10,.038,trim,halfWidth+.054]]){
-    const geometry=new T.CylinderGeometry(radius,radius,w,14);
+   for(const [radius,w,finish,position] of [[.36,.21,rubber,halfWidth-.08],[.246,.035,chrome,halfWidth+.038],[.203,.038,trim,halfWidth+.054],[.083,.040,chrome,halfWidth+.074]]){
+    const geometry=new T.CylinderGeometry(radius,radius,w,20);
     resources.push(geometry);
     const mesh=new T.Mesh(geometry,finish);
     mesh.rotation.z=Math.PI/2;
@@ -126,6 +155,16 @@ export function drawParkingVehicle({T,group,vehicle,index,material,block,resourc
     mesh.castShadow=finish===rubber;
     group.add(mesh);
    }
+   const spokes=[],spokeFaces=[];
+   for(let i=0;i<5;i++){
+    const angle=Math.PI*2*i/5,start=spokes.length;
+    for(const [radius,turn] of [[.065,-.28],[.207,-.09],[.207,.08],[.065,.28]]){
+     spokes.push([side*(halfWidth+.077),.36+Math.sin(angle+turn)*radius,z+Math.cos(angle+turn)*radius]);
+    }
+    if(side>0)spokeFaces.push(start,start+2,start+1,start,start+3,start+2);
+    else spokeFaces.push(start,start+1,start+2,start,start+2,start+3);
+   }
+   surface(spokes,spokeFaces,chrome);
   }
   const tailHeight=profile.tail==='pillar'?.45:.13;
   block(group,profile.tail==='pillar'?.13:.36,tailHeight,.032,side*width*.32,belt-.20+(tailHeight-.13)*.5,-end-.015,tail,.025);

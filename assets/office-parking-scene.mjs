@@ -1,11 +1,11 @@
-import * as T from './vendor/office-three.mjs';
-import {drawParkingVehicle} from './office-vehicle-models.mjs?v=20261213-stacker1';
+import * as T from './vendor/office-three.mjs?v=20261213-dayuan9';
+import {drawParkingVehicle} from './office-vehicle-models.mjs?v=20261213-dayuan9';
 
 const parkingX=-3,vergeX=-12.7,vergeWidth=.55;
 export const parkingWestEdge=parkingX+vergeX-vergeWidth/2;
 
 // All geometry and textures are local. Vehicle occupancy comes from the loan service.
-export function createParking(scene,{vehicles=[],feature,removeFeature,request,site="huaxin",origin=parkingX,host}){
+export function createParking(scene,{vehicles=[],feature,removeFeature,request,site="huaxin",origin=parkingX,host,vehicleReflections}){
  const root=new T.Group();root.position.x=origin;scene.add(root);let resources=[],keys=[],rows=[],plateMeshes=[];
  const baysPerFloor=4,deckY=1.98;
  let page=0,mechanical=false,pages=1;
@@ -34,7 +34,7 @@ export function createParking(scene,{vehicles=[],feature,removeFeature,request,s
  function texture(text,bg,fg,w=512,h=128){const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=fg;ctx.font='bold 65px sans-serif';ctx.fillText(text, w/2,h/2,w-24);const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;resources.push(t);return material('#ffffff',{map:t});}
  function car(parent,v,index){
   const g=new T.Group();parent.add(g);g.position.set(-9.15,0,0);g.rotation.y=Math.PI/2;
-  const model=drawParkingVehicle({T,group:g,vehicle:v,index,material,block,resources});
+  const model=drawParkingVehicle({T,group:g,vehicle:v,index,material,block,resources,reflections:vehicleReflections});
   if(v.plate_no)plateMeshes.push(block(g,.51,.155,.018,0,.51,model.plateZ,texture(v.plate_no,'#f5f3e9','#25343e'),.004));
   return model.id;
  }
@@ -107,8 +107,10 @@ export function createParking(scene,{vehicles=[],feature,removeFeature,request,s
    block(group,.14,.12,1.2,-11.25,.065,0,mechanical?yellow:curb);
    const code=level+'F-'+(slot+1);
    if(!v){
-    const label=mechanical?code:String(slot+1).padStart(2,'0');
-    const number=block(group,.90,.018,.44,-7.25,.026,0,texture(label,'#454e54','#fff7d8'),.005);number.rotation.y=Math.PI/2;
+    if(level===1){
+     const label=String(slot+1).padStart(2,'0');
+     const number=block(group,.75,.018,.44,-7.25,.026,0,texture(label,'#687774','#eee8cc'),.005);number.rotation.y=Math.PI/2;
+    }
     rows.push({slot:i+1,code,level,vehicle_id:null,parked:false});continue;
    }
    const current=currentLoan(v);
@@ -118,9 +120,9 @@ export function createParking(scene,{vehicles=[],feature,removeFeature,request,s
    const model=(!current||v.observed)?car(group,v,i):null;
    const loanStatus=v.regular?'':current?'借用中':pending?'待確認':v.loans?.length?'已有預約':'可租借';
    const label=v.regular?v.driver:v.plate_no;
-   const title=[mechanical?code:'',label,v.model,loanStatus,v.stale?'定位待更新':''].filter(Boolean).join(' · ');
+   const title=[label,loanStatus,v.stale?'定位待更新':''].filter(Boolean).join(' · ');
    const anchor=mechanical?(level===1?-6.75:-7.35):-9.55;
-   feature(key,hit,[origin+anchor,level===1?.16:deckY+.16,z],title,{plate:label,status:loanStatus,interactive:!v.regular,stale:!!v.stale,level:mechanical?level:null,code});
+   feature(key,hit,[origin+anchor,level===1?.16:deckY+.16,z],title,{plate:label,status:loanStatus,interactive:!v.regular,stale:!!v.stale});
    keys.push(key);rows.push({slot:i+1,code,level,vehicle_id:v.id,plate_no:v.plate_no,parked:!!model,borrower:current?.name||'',reserved:!!v.loans?.length,model});
    if(level===1)block(group,.36,.03,1.62,-6.55,.033,0,mechanical?yellow:line,.009);
   }

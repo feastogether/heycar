@@ -6207,8 +6207,8 @@
   async function mountOfficeSpacePage(){
     const root=document.getElementById('officeSpacePage');if(!state.admin||state.adminView!=='officeSpace'||!root||officeSpaceHost===root)return;
     disposeOfficeSpace();officeSpaceHost=root;const mountId=officeSpaceMountId,current=()=>officeSpaceHost===root&&root.isConnected&&state.admin&&state.adminView==='officeSpace'&&officeSpaceMountId===mountId;let controller;fitOfficeSpacePage();
-    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261213-stacker1';document.head.append(link);}
-      const module=import('./assets/office-3d.mjs?v=20261213-stacker1').then(office=>{
+    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261213-dayuan9';document.head.append(link);}
+      const module=import('./assets/office-3d.mjs?v=20261213-dayuan9').then(office=>{
         if(current())void office.prepareScene().catch(()=>{});
         return office;
       });

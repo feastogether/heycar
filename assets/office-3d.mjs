@@ -46,7 +46,7 @@ export function validateLayout(value,people){
 }
 let sceneModule;
 export function prepareScene(){
- return sceneModule??=import('./office-3d-scene.mjs?v=20261213-stacker1').catch(error=>{sceneModule=null;throw error;});
+ return sceneModule??=import('./office-3d-scene.mjs?v=20261213-dayuan9').catch(error=>{sceneModule=null;throw error;});
 }
 export async function mount(root,options={}){
  const identity=String(options.identity||'standalone');
