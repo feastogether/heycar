@@ -45,10 +45,11 @@ export function createDayuanLounge({T,scene,box,rounded,cylinder,mat,centerX}){
  }
  diningTable(1.5,-4.05,2.46,.91);
  for(const x of [.88,2.11])for(const side of [-1,1])chair(x,-4.05+side*.76,side===1?0:Math.PI);
- const diningRows=[.35,1.72,3.09,4.49];
+ const diningRows=[.17,1.64,3.11,4.58];
  for(const z of diningRows){
   diningTable(2.38,z,1.22,.78);
-  chair(1.45,z,-Math.PI/2);
+  chair(2.1,z-.61,Math.PI);
+  chair(2.1,z+.61,0);
   chair(3.31,z,Math.PI/2);
  }
  // F is the island; G contains the cabinets, sink and hob on the lower left.
@@ -66,8 +67,5 @@ export function createDayuanLounge({T,scene,box,rounded,cylinder,mat,centerX}){
  cylinder(room,.032,.18,-3.82,1.02,2.28,steel);
  box(room,.65,.025,.80,-3.49,.92,4.44,frame);
  for(const x of [-3.66,-3.34])for(const z of [4.25,4.61])cylinder(room,.103,.012,x,.94,z,steel);
- // Road and pale apron from the reference; open roof keeps the top-down interior visible.
- box(room,4.1,.09,13,15.75,-.072,0,frame);
- box(room,.055,.01,13,14.05,-.025,0,walls);
- return {group:room,info:{seats:2,windowWall:'right',automaticDoor:true,reception:true,restaurant:true,diningTables:diningRows.length+1,island:true,kitchen:true,centerX}};
+ return {group:room,info:{seats:2,windowWall:'right',automaticDoor:true,reception:true,restaurant:true,diningTables:diningRows.length+1,chairsPerLowerTable:3,island:true,kitchen:true,centerX}};
 }

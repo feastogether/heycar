@@ -48,7 +48,7 @@ export function createOfficeHighway({T,scene,box,rounded,cylinder,mat,labelLayer
  }
  function projectVisibility(visible){for(const row of rows)row.label.hidden=!visible;}
  function paint(camera,mode,w,h){
-  shown=mode==='overview'||mode==='huaxin'||mode==='plan';
+  shown=mode==='overview'||mode==='huaxin'||mode==='plan'||mode==='dayuan';
   root.visible=shown;
   if(!shown){projectVisibility(false);return;}
   const t=reduced.matches?0:performance.now()/1000;

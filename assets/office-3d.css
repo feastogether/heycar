@@ -138,5 +138,10 @@
  .o-stage .o-parking-label :is(strong,span){font-size:9px}
 }
 
-.o-stage .o-parking-label.is-stale{background:#3e3626e8;border-color:#bc9d69}
-.o-stage .o-parking-label.is-stale span{color:#ffdfa0}
+
+.o-stage .o-parking-stale{display:inline-flex;flex:none;color:#ffda8c;pointer-events:auto}
+.o-stage .o-parking-stale svg{width:12px;height:12px}
+.o-parking-pager{position:absolute;right:12px;bottom:44px;z-index:5;display:flex;align-items:center;gap:8px;padding:4px;background:#fbfcf8f2;border:1px solid var(--o-line);border-radius:9px;box-shadow:0 2px 10px #23392716;color:var(--o-ink);font-size:11px;white-space:nowrap}
+.o-parking-pager[hidden]{display:none}
+.o-parking-pager button{min-width:32px;min-height:32px;padding:2px 6px;font-size:17px;line-height:1}
+.o-parking-pager button:disabled{opacity:.45}
