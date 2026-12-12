@@ -7,9 +7,9 @@ const createPreview=require('./preview-office-features-db.cjs');
  const {deskDay,plantHealth,fishHealth}=await import('../assets/office-desk.mjs');
  const {fitsDesk,resolveDeskLayout}=await import('../assets/office-desk-layout.mjs');
  assert.equal(fitsDesk('A','plant',{x:.36,z:.18},resolveDeskLayout('A',{})),false,'occupied desk space cannot be reused');
- for(const zone of ['A','E','F']){
+ for(const zone of ['A','E','F','G']){
   const resolved=resolveDeskLayout(zone,{toy:'robot',plant:'monstera',fish:'betta'});
-  for(const kind of ['toy','plant','fish',zone==='F'?'laptop':'phone'])assert(resolved[kind]);
+  for(const kind of ['toy','plant','fish',(zone==='F'||zone==='G')?'laptop':'phone'])assert(resolved[kind]);
   for(const [kind,point] of Object.entries(resolved))assert(fitsDesk(zone,kind,point,resolved));
  }
 
@@ -36,7 +36,7 @@ const createPreview=require('./preview-office-features-db.cjs');
   const seats=initialSeats();
   seats[0].person_id=staff.id;
   seats[1].person_id='super-admin';
-  ok(await helper.handle({action:'office_space_save',layout:{version:5,seats},revision:before.revision,request_id:randomUUID()},root));
+  ok(await helper.handle({action:'office_space_save',layout:{version:6,seats},revision:before.revision,request_id:randomUUID()},root));
   const baseline=ok(await read(root));
   assert.equal((await action(root,{operation:'toy',item:'grin'})).status,403,'even root cannot edit another desk');
   assert.equal((await action(driver,{operation:'toy',item:'grin'})).status,403);

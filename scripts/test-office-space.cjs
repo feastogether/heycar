@@ -14,7 +14,7 @@ const {initialSeats}=await import('../assets/office-3d.mjs'),{createOfficeSpaceH
 const handle=createOfficeSpaceHandler({db:{rpc:async(fn,p)=>{try{const keys=Object.keys(p),r=await db.query('select public.'+fn+'('+keys.map((k,i)=>k+'=> $'+(i+1)).join(',')+') data',keys.map(k=>k==='p_layout'?JSON.stringify(p[k]):p[k]));return{data:r.rows[0].data};}catch(e){return{error:e};}}},adminCan:async(s)=>s.admin_user_id?.endsWith('001')||s.admin_user_id?.endsWith('003')});
 const root={session_type:'admin',is_super_admin:true},reader={session_type:'admin',admin_user_id:'00000000-0000-4000-8000-000000000002'};
 let loaded=await handle({action:'office_space_load'},reader);assert.equal(loaded.status,200,JSON.stringify(loaded));assert.equal(loaded.body.layout,null);assert.equal(loaded.body.can_edit,false);
-const layout={version:4,seats:initialSeats().filter(seat=>seat.zone!=='F')},id='00000000-0000-4000-8000-000000000010';layout.seats[0].person_id=reader.admin_user_id;
+const layout={version:4,seats:initialSeats().filter(seat=>seat.zone!=='F'&&seat.zone!=='G')},id='00000000-0000-4000-8000-000000000010';layout.seats[0].person_id=reader.admin_user_id;
 const payload={action:'office_space_save',layout,revision:0,request_id:id};assert.equal((await handle(payload,reader)).status,403);assert.equal((await handle(payload,{session_type:'driver'})).status,403);
 const saved=await handle(payload,root);assert.equal(saved.status,200,JSON.stringify(saved));assert.equal(saved.body.revision,1);assert.equal((await handle(payload,root)).body.revision,1,'lost response retry idempotent');
 loaded=await handle({action:'office_space_load'},reader);assert.equal(loaded.body.layout.seats[0].person_id,reader.admin_user_id,'other employee sees identical assignment');
@@ -41,6 +41,28 @@ assert.equal(savedF.body.layout.seats.length,24);assert.equal(savedF.body.layout
 assert.deepEqual(savedF.body.layout.seats.slice(0,20),savedBeforeF.layout.seats);
 assert.equal((await handle(fuzhongPayload,root)).body.revision,3);
 assert.equal((await handle({...payload,revision:3,request_id:'00000000-0000-4000-8000-000000000021'},root)).status,409);
+const beforeDayuan=(await db.query('select layout,revision from office_space_layout')).rows[0];
+await db.exec(fs.readFileSync('supabase/migrations/20261212010000_office_dayuan_seats.sql','utf8'));
+assert.deepEqual((await db.query('select layout,revision from office_space_layout')).rows[0],beforeDayuan);
+const dayuanSeats=initialSeats().filter(seat=>seat.zone==='G');
+const archive=[...beforeDayuan.layout.seats];
+const newStaff=['00000000-0000-4000-8000-000000000005','00000000-0000-4000-8000-000000000006'];
+for(const [index,staff] of newStaff.entries()){
+ await db.query("insert into admin_users(id,name,active) values($1,$2,true)",[staff,'Reception '+index]);
+ dayuanSeats[index].person_id=staff;
+}
+const dayuanPayload={...payload,layout:{version:6,seats:[...archive,...dayuanSeats]},revision:3,request_id:'00000000-0000-4000-8000-000000000030'};
+const invalid=structuredClone(dayuanPayload);
+invalid.layout.seats.at(-1).z=-2.25;
+assert.equal((await handle(invalid,root)).status,400);
+assert.equal((await handle(dayuanPayload,reader)).status,403);
+const savedG=await handle(dayuanPayload,root);
+assert.equal(savedG.status,200,JSON.stringify(savedG));
+assert.deepEqual(savedG.body.layout.seats.slice(0,24),archive);
+const readG=await handle({action:'office_space_load'},reader);
+assert.deepEqual(readG.body.layout.seats.slice(24).map(seat=>[seat.id,seat.person_id]),[['G1',newStaff[0]],['G2',newStaff[1]]]);
+assert.equal((await handle(dayuanPayload,root)).body.revision,4,'idempotent upgrade');
+assert.equal((await handle({...fuzhongPayload,revision:4,request_id:'00000000-0000-4000-8000-000000000031'},root)).status,409,'stale version cannot erase reception');
 const status=availability=>({action:'office_space_status',availability,staff_id:'super-admin'});
 assert.equal((await handle(status('away'),{session_type:'driver'})).status,403);
 assert.equal((await handle(status('unexpected'),reader)).status,400);
@@ -51,6 +73,6 @@ assert.deepEqual((await handle(status(),root)).body.statuses,{});
 await handle(status('available'),reader);
 assert.deepEqual((await handle(status('clear'),reader)).body.statuses,{});
 await db.exec('set role anon');await assert.rejects(db.exec("select public.office_space_read('super-admin')"),/permission denied/);await assert.rejects(db.exec('select * from public.office_space_layout'),/permission denied/);await assert.rejects(db.exec("select public.office_space_status('super-admin','busy')"),/permission denied/);await db.exec('reset role');
-assert.deepEqual((await db.query('select jsonb_agg(to_jsonb(u)) data from admin_users u')).rows[0].data,before);assert.equal((await db.query('select count(*) n from office_space_audit')).rows[0].n,3);
+assert.deepEqual((await db.query('select jsonb_agg(to_jsonb(u)) data from admin_users u where id::text not in (\'00000000-0000-4000-8000-000000000005\',\'00000000-0000-4000-8000-000000000006\')')).rows[0].data,before);assert.equal((await db.query('select count(*) n from office_space_audit')).rows[0].n,4);
 console.log('PASS: shared seats, all staff read, root/department edit, denied driver/reader/anon, canonical layout, idempotent save, stale revision protection, audit and original employee data unchanged');
 }finally{await db.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

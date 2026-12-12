@@ -1,9 +1,9 @@
-import {createDayuanLounge} from './office-dayuan-scene.mjs?v=20261212-dayuan5';
-import {createOfficeHighway} from './office-highway.mjs?v=20261212-dayuan5';
+import {createDayuanLounge} from './office-dayuan-scene.mjs?v=20261212-dayuan6';
+import {createOfficeHighway} from './office-highway.mjs?v=20261212-dayuan6';
 import * as T from './vendor/office-three.mjs';
 import {OrbitControls} from './vendor/office-three.mjs';
-import {createDeskAccessories} from './office-desk-model.mjs?v=20261211-office-road1';
-import {createParking,parkingWestEdge} from './office-parking-scene.mjs?v=20261212-dayuan5';
+import {createDeskAccessories} from './office-desk-model.mjs?v=20261212-dayuan6';
+import {createParking,parkingWestEdge} from './office-parking-scene.mjs?v=20261212-dayuan6';
 
 export function officeClockParts(now=new Date()){
  return {time:new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now),date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(now).replaceAll('-','/')};
@@ -177,19 +177,25 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   for(let n=0;n<=panes;n++)box(g,.042,1.08,.06,(n/panes-.5)*length,1.075,.025,steel);
   for(let n=1;n<panes*2;n++)box(g,.009,.43,.008,(n/(panes*2)-.5)*length,.24,.339,steel);
  }
+ const fuzhongFootprint=footprint.map(([x,z])=>[fuzhongX(x),z*fuzhongScale]);
+ const dayuanX=Math.max(...fuzhongFootprint.map(([x])=>x))+5.55;
+ const dayuan=createDayuanLounge({T,scene,box,rounded,cylinder,mat,centerX:dayuanX});
  const accessories=createDeskAccessories({T,mat,box,rounded,cylinder,beam,pickables,request});
  const clothes=[mat('#426357'),mat('#405775'),mat('#766259'),mat('#636484')];
  const figureSkin=mat('#c6a58d'),figurePants=mat('#363e49'),headShape=new T.SphereGeometry(.128,16,12);
  for(const seat of seats){const g=new T.Group();scene.add(g);groups.set(seat.id,g);g.userData.seatId=seat.id;
   const fuzhongSeat=seat.zone==='F';
+  const dayuanSeat=seat.zone==='G';
+  const laptopSeat=fuzhongSeat||dayuanSeat;
   if(fuzhongSeat)fuzhong.add(g);
-  const executive=seat.zone==='E';rounded(g,executive?2.1:1.62,.055,executive?1.1:.9,0,.76,0,executive?wood:fuzhongSeat?deskOak:white,.018);if(executive)for(const x of [-.8,.8])rounded(g,.4,.69,.85,x,.35,0,wood);for(const x of [-.7,.7])box(g,.055,.72,.055,x,.37,.24,steel);if(!fuzhongSeat)box(g,1.48,.44,.025,0,.44,-.31,paper);
-  if(!executive&&!fuzhongSeat){box(g,.03,.46,.9,-.825,.99,0,steel);box(g,.035,.3,.87,-.825,1.04,0,paper);box(g,1.63,.035,.035,0,1.235,-.475,steel);box(g,1.62,.25,.035,0,.89,-.475,panelMat);box(g,1.62,.19,.035,0,1.11,-.475,glass);
+  if(dayuanSeat)dayuan.group.add(g);
+  const executive=seat.zone==='E';if(!dayuanSeat){rounded(g,executive?2.1:1.62,.055,executive?1.1:.9,0,.76,0,executive?wood:fuzhongSeat?deskOak:white,.018);if(executive)for(const x of [-.8,.8])rounded(g,.4,.69,.85,x,.35,0,wood);for(const x of [-.7,.7])box(g,.055,.72,.055,x,.37,.24,steel);if(!laptopSeat)box(g,1.48,.44,.025,0,.44,-.31,paper);}
+  if(!executive&&!laptopSeat){box(g,.03,.46,.9,-.825,.99,0,steel);box(g,.035,.3,.87,-.825,1.04,0,paper);box(g,1.63,.035,.035,0,1.235,-.475,steel);box(g,1.62,.25,.035,0,.89,-.475,panelMat);box(g,1.62,.19,.035,0,1.11,-.475,glass);
   // Fine horizontal strips make the aluminum/glass partition recognizable.
   for(let j=0;j<8;j++)box(g,1.58,.012,.04,0,1.035+j*.025,-.47,steel);}
   const equipment={};
   const fixture=kind=>{const part=new T.Group();g.add(part);equipment[kind]=part;return part;};
-  if(fuzhongSeat){
+  if(laptopSeat){
    const laptop=fixture('laptop');laptops.set(seat.id,laptop);laptop.visible=false;
    const keyboard=rounded(laptop,.34,.018,.23,0,.804,.03,laptopMetal,.008);
    keyboard.userData={deskAction:'computer',seatId:seat.id};pickables.push(keyboard);
@@ -242,10 +248,9 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   const label=document.createElement('button');label.type='button';label.className='o-seat-label';label.dataset.oAvatarSeat=seat.id;label.addEventListener('click',()=>seats.find(s=>s.id===seat.id)?.person_id?onPerson?.(seat.id):onSeat(seat.id));host.querySelector('.o-labels').append(label);labels.set(seat.id,label);vectors.set(seat.id,new T.Vector3());
  }
  function removeFeature(key){const item=features.get(key);if(item){item.label.remove();features.delete(key);}for(let i=pickables.length-1;i>=0;i--)if(pickables[i].userData.feature===key)pickables.splice(i,1);}
- const officeObjects=scene.children.filter(o=>!o.isLight);
- const fuzhongFootprint=footprint.map(([x,z])=>[fuzhongX(x),z*fuzhongScale]);
+ const officeObjects=scene.children.filter(o=>!o.isLight&&o!==dayuan.group);
  const sightBlockers=[];
- for(const object of officeObjects) object.traverse(mesh=>{
+ for(const object of [...officeObjects,dayuan.group]) object.traverse(mesh=>{
   if(mesh.isMesh && !mesh.material.transparent && !mesh.parent?.isGroupFigure) sightBlockers.push(mesh);
  });
  const sightRay=new T.Raycaster(), sightDirection=new T.Vector3();
@@ -260,8 +265,6 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   return !sightRay.intersectObjects(sightBlockers,false).some(hit=>objectVisible(hit.object));
  }
  const parkingLot=createParking(scene,{vehicles:parking,feature,removeFeature,request});
- const dayuanX=Math.max(...fuzhongFootprint.map(([x])=>x))+5.55;
- const dayuan=createDayuanLounge({T,scene,box,rounded,cylinder,mat,centerX:dayuanX});
  const dayuanParking=createParking(scene,{feature,removeFeature,request,site:'dayuan',origin:dayuanX+18.3,host});
  dayuan.group.visible=false;dayuanParking.setVisible(false);
 
@@ -303,7 +306,8 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   }else if(mode==='fuzhong'){
    target=new T.Vector3(fuzhongX(11),.3,0);pos=new T.Vector3(fuzhongX(11),Math.max(11,10.5/aspect),4);
   }else if(mode==='plan'){
-   target=new T.Vector3(3.8,.3,0);pos=new T.Vector3(3.8,Math.max(24,28/aspect),.08);
+   const center=(dayuanX+4.4-6.2)/2;
+   target=new T.Vector3(center,.3,0);pos=new T.Vector3(center,Math.max(26,44/aspect),.08);
   }else{
    const east=dayuanX+12.55,west=parkingWestEdge,mid=(east+west)/2;
    const distance=Math.max(35,(east-west)*1.08/(2*Math.tan(Math.PI*42/360)*aspect));
@@ -336,7 +340,9 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
    object.visible=!isParking&&!isDayuan&&(currentMode!=='fuzhong'||object===fuzhong)&&(currentMode!=='huaxin'||object!==fuzhong);
   }
   parkingLot.setVisible(isParking||currentMode==='overview');
-  dayuan.group.visible=isDayuan||currentMode==='overview';dayuanParking.setVisible(dayuan.group.visible);
+  const atDayuanDesk=currentMode==='seat'&&seats.find(seat=>seat.id===selected)?.zone==='G';
+  dayuan.group.visible=isDayuan||atDayuanDesk||currentMode==='overview'||currentMode==='plan';
+  dayuanParking.setVisible(isDayuan||currentMode==='overview');
   halo.visible=!!selected&&objectVisible(groups.get(selected));
   highway?.paint(camera,currentMode,host.clientWidth,host.clientHeight);
   camera.position.y=Math.max(.25,camera.position.y);ceiling.visible=currentMode==='seat'&&camera.position.y<2.5&&Math.abs(camera.position.x)<6&&Math.abs(camera.position.z)<6.3;renderer.render(scene,camera);

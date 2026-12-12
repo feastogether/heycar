@@ -24,21 +24,15 @@ export function createDayuanLounge({T,scene,box,rounded,cylinder,mat,centerX}){
  for(const y of [.07,2.42])box(room,.21,.075,10.98,front,y,0,frame);
  box(room,.22,.36,11.08,front,2.62,0,frame);
  // A/B sit to the left of the reception counter C. Furniture spacing follows the plan.
- function chair(x,z,angle,office=false){
+ function chair(x,z,angle){
   const group=new T.Group();group.position.set(x,0,z);group.rotation.y=angle;room.add(group);
-  const w=office?.62:.47,h=office?.44:.39,d=office?.59:.46;
+  const w=.47,h=.39,d=.46;
   rounded(group,w,.11,d,0,h,0,seat,.045);
-  rounded(group,w,.32,.075,0,h+.2,d/2-.025,office?frame:seat,.025);
+  rounded(group,w,.32,.075,0,h+.2,d/2-.025,seat,.025);
   for(const x of [-w*.35,w*.35])for(const z of [-d*.34,d*.34])cylinder(group,.027,h-.055,x,(h-.055)/2,z,frame);
  }
- const workstations=[-2.25,-.87];
- for(const z of workstations)chair(-3.42,z,-Math.PI/2,true);
- rounded(room,.99,.77,3.36,-2.4,.41,-1.5,counter,.035);
- rounded(room,1.1,.085,3.49,-2.4,.84,-1.5,wood,.035);
- for(const z of workstations){
-  box(room,.075,.25,.42,-2.4,1,z,frame);
-  box(room,.27,.021,.33,-2.69,.89,z,frame);
- }
+ rounded(room,.99,.69,3.36,-2.4,.365,-1.5,counter,.035);
+ rounded(room,1.1,.085,3.49,-2.4,.76,-1.5,wood,.035);
  // D is the long table at the north end. Four E tables line the glass on the right.
  function diningTable(x,z,w,d){
   rounded(room,w,.09,d,x,.75,z,wood,.035);

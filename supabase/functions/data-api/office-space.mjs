@@ -13,7 +13,7 @@ export function createOfficeSpaceHandler({db,adminCan}){return async(body,sessio
  }
  if(body.action==='office_desk_decor'){
   const seat=body.seat,revision=body.revision,operation=body.operation,item=body.item??null;
-  if(typeof seat!=='string'||!(/^[A-F][1-6]$/).test(seat)||!Number.isSafeInteger(revision)||revision<0||revision>2147483646||
+  if(typeof seat!=='string'||!(/^(?:[A-F][1-6]|G[12])$/).test(seat)||!Number.isSafeInteger(revision)||revision<0||revision>2147483646||
     !['toy','plant','water','replant','fish','feed','restock','placement'].includes(operation)||item!==null&&(typeof item!=='string'||item.length>20))return fail('桌面資料格式不正確');
   const positions=body.positions??null;
   if(operation==='placement'&&(!positions||typeof positions!=='object'||Array.isArray(positions)||JSON.stringify(positions).length>1000))return fail('桌面位置格式不正確');

@@ -17,6 +17,7 @@ module.exports=function(fixture,{media=null}={}){const db=new PGlite(),root=path
  await db.exec(fs.readFileSync(root+'/supabase/migrations/20261210060000_shared_office_space.sql','utf8'));
  await db.exec(fs.readFileSync(root+'/supabase/migrations/20261211010000_office_presence.sql','utf8'));
  await db.exec(fs.readFileSync(root+'/supabase/migrations/20261211030000_office_fuzhong_seats.sql','utf8'));
+ await db.exec(fs.readFileSync(root+'/supabase/migrations/20261212010000_office_dayuan_seats.sql','utf8'));
  await db.exec(fs.readFileSync(root+'/supabase/migrations/20261211050000_office_desk_decorations.sql','utf8'));
  await db.exec(fs.readFileSync(root+'/supabase/migrations/20261211060000_office_desk_aquarium.sql','utf8'));
  await db.exec(fs.readFileSync(root+'/supabase/migrations/20261211070000_office_desk_care_and_fixtures.sql','utf8'));

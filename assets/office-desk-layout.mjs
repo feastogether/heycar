@@ -18,7 +18,7 @@ const spacing=.012;
 const personalKinds=['toy','plant','fish'];
 
 export function deskSurface(zone){
- const equipment=zone==='F'?['laptop']:['monitor','keyboard','mouse','phone','notes','files','mug','lamp'];
+ const equipment=(zone==='F'||zone==='G')?['laptop']:['monitor','keyboard','mouse','phone','notes','files','mug','lamp'];
  return {
   width:zone==='E'?2.1:1.62,
   depth:zone==='E'?1.1:.9,
