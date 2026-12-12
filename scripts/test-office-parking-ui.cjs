@@ -35,7 +35,7 @@ for(const mode of ['huaxin','fuzhong','parking']){
 await p.locator('[data-o-view=dayuan]').click();
 await p.waitForFunction(()=>parkingHarness.getSceneInfo().mode==='dayuan'&&!parkingHarness.getSceneInfo().animating);
 const dayuan=await p.evaluate(()=>parkingHarness.getSceneInfo().dayuan);
-assert.equal(dayuan.seats,2);assert(dayuan.automaticDoor&&dayuan.reception&&dayuan.restaurant&&dayuan.island&&dayuan.kitchen);assert.equal(dayuan.diningTables,5);assert.equal(dayuan.chairsPerDiningTable,3);assert(dayuan.diningTablesAgainstGlass&&dayuan.openKitchen);
+assert.equal(dayuan.seats,2);assert(dayuan.automaticDoor&&dayuan.reception&&dayuan.restaurant&&dayuan.island&&dayuan.kitchen);assert.equal(dayuan.diningTables,5);assert(dayuan.receptionPlaque);assert.equal(dayuan.chairsPerDiningTable,4);assert(dayuan.diningTablesAgainstGlass&&dayuan.openKitchen);
 assert.deepEqual(dayuan.parking.filter(row=>row.parked).map(row=>row.model).sort(),['compact-suv','compact-suv','compact-suv','staria']);
 assert.equal(await p.locator('span[data-o-feature="parking:dayuan:dayuan-staria"]').textContent(),'測試司機甲');
 assert.equal(await p.locator('button[data-o-feature="parking:dayuan:dayuan-staria"]').count(),0);

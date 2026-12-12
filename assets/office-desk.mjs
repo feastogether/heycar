@@ -1,4 +1,4 @@
-import {deskItems,deskSurface,fitsDesk,resolveDeskLayout,snapDeskPoint} from './office-desk-layout.mjs?v=20261212-spaceperf2';
+import {deskItems,deskSurface,fitsDesk,resolveDeskLayout,snapDeskPoint} from './office-desk-layout.mjs?v=20261212-dayuan7';
 
 export const deskToys = [
  {id:'grin',name:'歪牙怪',color:'#8865a8'},

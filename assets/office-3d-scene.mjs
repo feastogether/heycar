@@ -1,9 +1,9 @@
-import {createDayuanLounge} from './office-dayuan-scene.mjs?v=20261212-spaceperf2';
-import {createOfficeHighway} from './office-highway.mjs?v=20261212-spaceperf2';
+import {createDayuanLounge} from './office-dayuan-scene.mjs?v=20261212-dayuan7';
+import {createOfficeHighway} from './office-highway.mjs?v=20261212-dayuan7';
 import * as T from './vendor/office-three.mjs';
 import {OrbitControls} from './vendor/office-three.mjs';
-import {createDeskAccessories} from './office-desk-model.mjs?v=20261212-spaceperf2';
-import {createParking,parkingWestEdge} from './office-parking-scene.mjs?v=20261212-spaceperf2';
+import {createDeskAccessories} from './office-desk-model.mjs?v=20261212-dayuan7';
+import {createParking,parkingWestEdge} from './office-parking-scene.mjs?v=20261212-dayuan7';
 
 export function officeClockParts(now=new Date()){
  return {time:new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now),date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(now).replaceAll('-','/')};
@@ -221,7 +221,20 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
  }
  const fuzhongFootprint=footprint.map(([x,z])=>[fuzhongX(x),z*fuzhongScale]);
  const dayuanX=Math.max(...fuzhongFootprint.map(([x])=>x))+5.55;
- const dayuan=createDayuanLounge({T,scene,box,rounded,cylinder,mat,centerX:dayuanX});
+ let logoContext;
+ const logoTexture=canvasTexture((ctx,w,h)=>{logoContext=ctx;ctx.fillStyle='#f9f5ed';ctx.fillRect(0,0,w,h);},512,213);
+ const logoImage=new Image();
+ logoImage.addEventListener('load',()=>{
+  if(disposed)return;
+  const scale=Math.min(424/logoImage.naturalWidth,157/logoImage.naturalHeight);
+  const w=logoImage.naturalWidth*scale,h=logoImage.naturalHeight*scale;
+  logoContext.drawImage(logoImage,(512-w)/2,(213-h)/2,w,h);
+  logoTexture.needsUpdate=true;
+  request(false);
+ },{once:true});
+ logoImage.src=new URL('./heycar-wordmark.svg',import.meta.url).href;
+ const receptionLogo=mat('#ffffff',{map:logoTexture,emissive:'#453e30',emissiveIntensity:.22,roughness:.76});
+ const dayuan=createDayuanLounge({T,scene,box,rounded,cylinder,mat,receptionLogo,centerX:dayuanX});
  const accessories=createDeskAccessories({T,mat,box,rounded,cylinder,beam,pickables,request});
  const clothes=[mat('#426357'),mat('#405775'),mat('#766259'),mat('#636484')];
  const figureSkin=mat('#c6a58d'),figurePants=mat('#363e49'),headShape=new T.SphereGeometry(.128,16,12);
