@@ -1,9 +1,9 @@
-import {createDayuanLounge} from './office-dayuan-scene.mjs?v=20261212-dayuan4';
-import {createOfficeHighway} from './office-highway.mjs?v=20261212-dayuan4';
+import {createDayuanLounge} from './office-dayuan-scene.mjs?v=20261212-dayuan5';
+import {createOfficeHighway} from './office-highway.mjs?v=20261212-dayuan5';
 import * as T from './vendor/office-three.mjs';
 import {OrbitControls} from './vendor/office-three.mjs';
 import {createDeskAccessories} from './office-desk-model.mjs?v=20261211-office-road1';
-import {createParking,parkingWestEdge} from './office-parking-scene.mjs?v=20261212-dayuan4';
+import {createParking,parkingWestEdge} from './office-parking-scene.mjs?v=20261212-dayuan5';
 
 export function officeClockParts(now=new Date()){
  return {time:new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now),date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(now).replaceAll('-','/')};

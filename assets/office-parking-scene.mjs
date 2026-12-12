@@ -1,4 +1,5 @@
 import * as T from './vendor/office-three.mjs';
+import {drawParkingVehicle} from './office-vehicle-models.mjs?v=20261212-dayuan5';
 
 const parkingX=-3,vergeX=-12.7,vergeWidth=.55;
 export const parkingWestEdge=parkingX+vergeX-vergeWidth/2;
@@ -32,41 +33,9 @@ export function createParking(scene,{vehicles=[],feature,removeFeature,request,s
  function texture(text,bg,fg,w=512,h=128){const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=fg;ctx.font='bold 65px sans-serif';ctx.fillText(text, w/2,h/2,w-24);const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;resources.push(t);return material('#ffffff',{map:t});}
  function car(parent,v,index){
   const g=new T.Group();parent.add(g);g.position.set(-9.15,0,0);g.rotation.y=Math.PI/2;
-  const identity=`${v.brand||''} ${v.model||''}`;
-  const staria=/staria|star[ -]?ia|星艦/i.test(identity);
-  const van=staria||/granvia|vito|carnival|hiace|alphard|sienna|\bLM\b|\bT6\b/i.test(identity);
-  const compact=/cross|卡羅拉|\bCC\b|corolla/i.test(identity);
-  const width=van?1.73:compact?1.49:1.57,length=van?3.49:compact?2.73:2.98,half=length/2;
-  const roof=van?1.63:compact?1.22:1.17;
-  const paint=material(['#e8e6da','#4b6575','#c4cbd0','#b9c6b7'][index%4],{metalness:.4,roughness:.28});
-  const rubber=material('#263136'),chrome=material('#b5c6c9',{metalness:.8,roughness:.25}),window=material('#294c5d',{metalness:.35,roughness:.18});
-  const head=material('#fff8cf',{emissive:'#f7dc9e',emissiveIntensity:.35}),tail=material('#b84940');
-  block(g,width,.53,length,0,.59,0,paint,.15);
-  block(g,width*.92,roof-.72,van?2.5:1.52,0,(roof+.72)/2,van?-.25:-.14,paint,.15);
-  const windshield=block(g,width*.76,van?.59:.34,.035,0,van?1.19:1.01,van?.98:.58,window,.015);
-  windshield.rotation.x=van?-.13:-.35;
-  block(g,width*.76,van?.55:.30,.04,0,van?1.19:1.00,van?-1.53:-.9,window,.015);
-  for(const x of [-width*.46,width*.46]){
-   for(const z of (van?[-1.05,-.36,.38]:[-.51,.14]))block(g,.023,van?.44:.27,van?.65:.54,x,van?1.22:1.01,z,window,.015);
-   for(const z of [-half*.60,half*.60]){
-    for(const [radius,tireWidth,m,offset]of [[.28,.18,rubber,0],[.166,.025,chrome,.10]]){
-     const geo=new T.CylinderGeometry(radius,radius,tireWidth,16),wheel=new T.Mesh(geo,m);resources.push(geo);
-     wheel.rotation.z=Math.PI/2;wheel.position.set(Math.sign(x)*(Math.abs(x)+offset),.30,z);wheel.castShadow=true;g.add(wheel);
-    }
-   }
-   block(g,.14,.10,.19,x*1.20,van?1.14:.98,.47,paint,.04);
-   block(g,.25,.13,.028,x*.75,.59,-half,tail,.02);
-  }
-  block(g,width*.77,van?.20:.27,.048,0,.61,half,rubber,.04);
-  if(staria){
-   block(g,width*.88,.042,.027,0,.79,half+.015,head,.01);
-   for(const x of [-width*.37,width*.37])block(g,.16,.14,.025,x,.59,half+.018,head,.02);
-  }else{
-   for(const x of [-width*.36,width*.36])block(g,.27,.12,.03,x,.72,half+.01,head,.021);
-   if(compact)for(const x of [-.45,.45])block(g,.043,.04,1.35,x,roof+.015,-.1,rubber,.008);
-  }
-  if(v.plate_no)plateMeshes.push(block(g,.46,.135,.018,0,.40,half+.027,texture(v.plate_no,'#f5f3e9','#25343e'),.004));
-  return staria?'staria':van?'van':compact?'compact-suv':'car';
+  const model=drawParkingVehicle({T,group:g,vehicle:v,index,material,block,resources});
+  if(v.plate_no)plateMeshes.push(block(g,.51,.155,.018,0,.51,model.plateZ,texture(v.plate_no,'#f5f3e9','#25343e'),.004));
+  return model.id;
  }
  function clear(){for(const key of keys)removeFeature(key);keys=[];plateMeshes=[];root.clear();for(const r of resources)r.dispose();resources=[];}
  function update(next=[]){

@@ -7,8 +7,9 @@ export function createDayuanLounge({T,scene,box,rounded,cylinder,mat,centerX}){
  box(room,8.9,.16,11.3,0,-.08,0,concrete);
  box(room,8.6,.055,10.95,0,.01,0,walls);
  for(let z=-4.8;z<=4.8;z+=1.2)box(room,8.5,.007,.019,0,.039,z,concrete);
- box(room,.18,2.55,11,-4.29,1.27,0,walls);
- for(const z of [-5.44,5.44])box(room,8.55,1.04,.18,0,.52,z,walls);
+ box(room,.18,2.55,6.92,-4.29,1.27,-1.98,walls);
+ box(room,8.55,1.04,.18,0,.52,-5.44,walls);
+ box(room,4.22,1.04,.18,2.17,.52,5.44,walls);
  // Dark framed windows above a narrow sill. The sliding leaves sit just inside their tracks.
  const front=4.3,door=-1.4,doorWidth=1.62;
  for(const [a,b] of [[-5.45,door-doorWidth/2],[door+doorWidth/2,5.45]]){
@@ -45,19 +46,19 @@ export function createDayuanLounge({T,scene,box,rounded,cylinder,mat,centerX}){
  }
  diningTable(1.5,-4.05,2.46,.91);
  for(const x of [.88,2.11])for(const side of [-1,1])chair(x,-4.05+side*.76,side===1?0:Math.PI);
- const diningRows=[.17,1.64,3.11,4.58];
- for(const z of diningRows){
-  diningTable(2.38,z,1.22,.78);
-  chair(2.1,z-.61,Math.PI);
-  chair(2.1,z+.61,0);
-  chair(3.31,z,Math.PI/2);
+ const diningRows=[.09,1.57,3.05,4.53];
+ const tableWidth=1.68, tableX=front-.08-tableWidth/2;
+ for(const [index,z] of diningRows.entries()){
+  diningTable(tableX,z,tableWidth,.71);
+  const twoSeatSide=index%2===0?1:-1;
+  for(const x of [tableX-.44,tableX+.44])chair(x,z+twoSeatSide*.51,twoSeatSide===1?0:Math.PI);
+  chair(tableX,z-twoSeatSide*.51,twoSeatSide===1?Math.PI:0);
  }
  // F is the island; G contains the cabinets, sink and hob on the lower left.
  rounded(room,1.06,.79,3.34,-.79,.42,3.46,counter,.035);
  rounded(room,1.22,.09,3.47,-.79,.86,3.46,stone,.035);
  rounded(room,1.15,.80,3.61,-3.44,.42,3.48,wood,.03);
  rounded(room,1.24,.085,3.72,-3.44,.86,3.48,stone,.025);
- box(room,.055,.72,3.62,-4.02,1.22,3.48,walls);
  for(const z of [2.13,3.05,3.96,4.89]){
   box(room,.035,.62,.86,-2.86,.46,z,wood);
   box(room,.041,.032,.28,-2.83,.61,z,steel);
@@ -67,5 +68,5 @@ export function createDayuanLounge({T,scene,box,rounded,cylinder,mat,centerX}){
  cylinder(room,.032,.18,-3.82,1.02,2.28,steel);
  box(room,.65,.025,.80,-3.49,.92,4.44,frame);
  for(const x of [-3.66,-3.34])for(const z of [4.25,4.61])cylinder(room,.103,.012,x,.94,z,steel);
- return {group:room,info:{seats:2,windowWall:'right',automaticDoor:true,reception:true,restaurant:true,diningTables:diningRows.length+1,chairsPerLowerTable:3,island:true,kitchen:true,centerX}};
+ return {group:room,info:{seats:2,windowWall:'right',automaticDoor:true,reception:true,restaurant:true,diningTables:diningRows.length+1,chairsPerLowerTable:3,diningTablesAgainstGlass:true,island:true,kitchen:true,openKitchen:true,centerX}};
 }
