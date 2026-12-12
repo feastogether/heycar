@@ -2471,6 +2471,28 @@
       .slice(0, 8);
   }
 
+  async function showDriverVehicleLocation(button) {
+    if(button.disabled||!state.user||state.admin||state.partner)return;
+    const id=button.dataset.driverVehicleLocation;
+    if(!driverAssignedVehicles().some(vehicle=>String(vehicle.id)===id))return;
+    const panel=button.closest('.my-vehicle-location').querySelector('[data-driver-location-result]');
+    const session=state.apiSession;
+    button.disabled=true;panel.hidden=false;
+    panel.textContent='正在向衛星犬查詢…';
+    try{
+      const result=await apiRequest('driver_vehicle_location',{vehicle_id:id});
+      if(!button.isConnected||state.apiSession!==session)return;
+      const point=result.location;
+      if(!point){panel.textContent=result.message||'目前沒有可用的定位。';return;}
+      const time=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(point.recorded_at));
+      const map='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(point.lat+','+point.lng);
+      panel.innerHTML='<strong>'+escapeHtml(point.address||'已取得衛星定位')+'</strong><small>回報時間 '+escapeHtml(time)+(point.stale?' · 定位待更新':'')+'</small><a class="soft-btn" href="'+escapeHtml(map)+'" target="_blank" rel="noopener noreferrer">在地圖查看</a>';
+      button.textContent='更新車輛定位';
+    }catch(error){
+      if(button.isConnected&&state.apiSession===session)panel.textContent=error.message||'定位暫時無法查詢。';
+    }finally{button.disabled=false;}
+  }
+
   function driverMyVehicle() {
     const vehicles = driverAssignedVehicles();
     return `
@@ -2489,6 +2511,10 @@
               <div><small>道路救援</small><strong>${rescuePhone !== "-" ? `<a href="tel:${escapeHtml(rescuePhone)}">${escapeHtml(rescuePhone)}</a>` : "-"}</strong></div>
               <div><small>行照</small>${vehicle.registration_doc_url ? `<button class="soft-btn" data-preview-file="${escapeHtml(vehicle.registration_doc_url)}" data-preview-name="${escapeHtml(vehicle.registration_doc_name || `${vehicle.plate_no || "車輛"} 行照`)}" data-preview-type="">查看行照</button>` : `<strong>-</strong>`}</div>
             </div>
+            <section class="my-vehicle-location" aria-label="衛星犬車輛定位">
+              <button type="button" class="ghost-btn" data-driver-vehicle-location="${escapeHtml(vehicle.id)}">查看車輛定位</button>
+              <div class="my-vehicle-location-result" data-driver-location-result aria-live="polite" hidden></div>
+            </section>
             <section class="my-vehicle-schedule">
               <h3>未來行事曆</h3>
               ${events.length ? events.map((event) => `<div class="my-vehicle-event ${escapeHtml(event.event_type || "other")}">
@@ -10636,6 +10662,7 @@
 
   document.addEventListener("click", async (e) => {
     const target = e.target.closest("button, a");
+    if(target?.matches('[data-driver-vehicle-location]')){await showDriverVehicleLocation(target);return;}
     if(target?.dataset.remoteMail){
       try{
         const printing=await ensureOptionalLibrary('mailPrint');

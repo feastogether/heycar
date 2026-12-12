@@ -1,3 +1,4 @@
+import { createDriverVehicleLocation } from "./driver-vehicle-location.mjs";
 import { officePlateKey, officeVehiclePresence } from "./office-vehicle-presence.mjs";
 import { officeMovingDrivers, satelliteSpeed } from "./satellite-motion.mjs";
 import {mailPrintStaffActions,mailPrintDeviceActions,createMailPrintHandler} from './mail-printing.mjs';
@@ -628,6 +629,48 @@ async function loadEupVehicleSnapshot(options: { carUnicode?: string } = {}) {
   return { ...data, vehicles, total: vehicles.length };
 }
 
+const driverLocationChecks = new Map<string,{expires:number,request:Promise<any>}>();
+async function locateDriverVehicle(plate: string) {
+  const plateKey=officePlateKey(plate);
+  const find=(directory:any)=>directory.vehicles.filter((vehicle:any)=>plateKey&&officePlateKey(vehicle.plate_no)===plateKey&&vehicle.car_unicode);
+  let directory = eupSnapshotCache?.data || await loadEupVehicleSnapshot();
+  if (!directory.configured) return {configured:false,matched:false};
+  let candidates=find(directory);
+  if(candidates.length!==1&&Date.now()-Date.parse(directory.updated_at)>=10*60_000){
+    directory=await loadEupVehicleSnapshot();
+    candidates=find(directory);
+  }
+  if (candidates.length !== 1) return {configured:true,matched:false};
+  const known = candidates[0];
+  if (Date.now()-Date.parse(directory.updated_at)<30_000 && known.has_position) {
+    return {configured:true,matched:true,point:known};
+  }
+  const key=known.car_unicode;
+  const existing=driverLocationChecks.get(key);
+  if (existing && existing.expires>Date.now()) return existing.request;
+  if (driverLocationChecks.size>=100) {
+    for (const [id,entry] of driverLocationChecks) if (entry.expires<=Date.now()) driverLocationChecks.delete(id);
+  }
+  const request=fetchEupVehicleSnapshot({carUnicode:key,plateNo:known.plate_no})
+    .then(result=>({configured:result.configured,matched:true,point:result.vehicles[0]}))
+    .catch(error=>{if(driverLocationChecks.get(key)?.request===request)driverLocationChecks.delete(key);throw error;});
+  driverLocationChecks.set(key,{expires:Date.now()+30_000,request});
+  return request;
+}
+
+async function authorizeDriverVehicleLocation(driverId:string,vehicleId:string){
+    const [profile, snapshot]=await Promise.all([
+      db.from("drivers").select("id,name,login_enabled,driver_status").eq("id",driverId).maybeSingle(),
+      db.rpc("driver_vehicle_snapshot",{p_driver:driverId,p_known:null})
+    ]);
+    if(profile.error||snapshot.error)throw new Error("LOCATION_ACCESS_CHECK_FAILED");
+    const driver=profile.data;
+    if(!driver||driver.login_enabled===false||["離職","已離職"].includes(String(driver.driver_status||"").trim()))return null;
+    const vehicle=(snapshot.data?.vehicles||[]).find((row:any)=>row.id===vehicleId.toLowerCase());
+    const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date());
+    return vehicle&&driverOwnsVehicle(vehicle,driver,day)?vehicle.plate_no:null;
+}
+
 // Cache only the minimal fleet projection for the lifetime of this satellite snapshot.
 const officeParkingDirectories = new WeakMap<object, Promise<any[]>>();
 function loadOfficeParkingDirectory(vehicles: any[]) {
@@ -649,7 +692,7 @@ function loadOfficeParkingDirectory(vehicles: any[]) {
   return loading;
 }
 
-async function fetchEupVehicleSnapshot(options: { carUnicode?: string } = {}) {
+async function fetchEupVehicleSnapshot(options: { carUnicode?: string; plateNo?: string } = {}) {
   if (!eupCompanyCode || !eupAccount || !eupPassword) {
     return {
       configured: false,
@@ -682,13 +725,18 @@ async function fetchEupVehicleSnapshot(options: { carUnicode?: string } = {}) {
     teamId: accountInfo.Team_ID,
     SESSION_ID: loginResponse.SESSION_ID
   };
-  const carDataResponse = await eupServletCall("login", {
-    ...baseParam,
-    MethodName: "GetCarData",
-    Team_ID: accountInfo.Team_ID
-  }, loginResponse.Token || "");
-  const cars = Array.isArray(carDataResponse?.result) ? carDataResponse.result : [];
   const targetCarUnicode = eupText(options.carUnicode);
+  let cars: Record<string, unknown>[];
+  if(targetCarUnicode&&options.plateNo){
+    cars=[{Car_Unicode:targetCarUnicode,Car_Number:options.plateNo}];
+  }else{
+    const carDataResponse = await eupServletCall("login", {
+      ...baseParam,
+      MethodName: "GetCarData",
+      Team_ID: accountInfo.Team_ID
+    }, loginResponse.Token || "");
+    cars = Array.isArray(carDataResponse?.result) ? carDataResponse.result : [];
+  }
   let statuses: Record<string, unknown>[] = [];
   try {
     const statusResponse = await eupServletCall("realtime", {
@@ -700,6 +748,7 @@ async function fetchEupVehicleSnapshot(options: { carUnicode?: string } = {}) {
     }, loginResponse.Token || "");
     statuses = Array.isArray(statusResponse?.result) ? statusResponse.result : [];
   } catch (error) {
+    if(targetCarUnicode)throw error;
     console.error("eup status fetch failed", error);
   }
   const statusByUnicode = new Map(statuses.map((item) => [String(item.Car_Unicode || item.carUnicode || ""), item]));
@@ -1735,6 +1784,10 @@ Deno.serve(async (req) => {
       const { data, error } = await db.from("staff_notes").upsert({ owner_id: ownerId, content, updated_at: new Date().toISOString() }, { onConflict: "owner_id" }).select().single();
       if (error) throw error;
       return json({ data });
+    }
+    if(body.action === "driver_vehicle_location"){
+      const result=await createDriverVehicleLocation({authorize:authorizeDriverVehicleLocation,locate:locateDriverVehicle})(body,session);
+      return json(result.body,result.status);
     }
     if (body.action === "office_moving_vehicles") {
       if (session.session_type !== "admin" || !await adminCan(session,"satelliteMonitor")) return json({ error: "ADMIN_PERMISSION_DENIED" }, 403);

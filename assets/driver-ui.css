@@ -168,3 +168,10 @@
  .is-driver-session .topbar .brand>img{max-width:min(100%,106px)}
  .is-driver-session :is(.driver-workspace,.modal,.office-feature-dialog) :is(input,select,textarea){font-size:16px}
 }
+body.is-driver-session .my-vehicle-location{display:grid;gap:8px;margin:10px 0 12px;padding:0 12px}
+body.is-driver-session .my-vehicle-location>button{justify-self:start;min-height:42px}
+body.is-driver-session .my-vehicle-location-result{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 10px;border:1px solid #dfe6eb;border-radius:10px;background:#f7f9fb;color:#344458;font-size:13px}
+body.is-driver-session .my-vehicle-location-result[hidden]{display:none}
+body.is-driver-session .my-vehicle-location-result :is(strong,small){grid-column:1;overflow-wrap:anywhere}
+body.is-driver-session .my-vehicle-location-result small{color:#66758a}
+body.is-driver-session .my-vehicle-location-result a{grid-area:1/2/3/3;min-height:36px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}
