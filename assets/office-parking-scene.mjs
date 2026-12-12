@@ -1,5 +1,5 @@
 import * as T from './vendor/office-three.mjs';
-import {drawParkingVehicle} from './office-vehicle-models.mjs?v=20261212-spaceperf1';
+import {drawParkingVehicle} from './office-vehicle-models.mjs?v=20261212-spaceperf2';
 
 const parkingX=-3,vergeX=-12.7,vergeWidth=.55;
 export const parkingWestEdge=parkingX+vergeX-vergeWidth/2;

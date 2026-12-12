@@ -38,16 +38,16 @@ export function createDayuanLounge({T,scene,box,rounded,cylinder,mat,centerX}){
   rounded(room,w,.09,d,x,.75,z,wood,.035);
   for(const dx of [-w*.36,w*.36])for(const dz of [-d*.35,d*.35])cylinder(room,.033,.69,x+dx,.37,z+dz,frame);
  }
- diningTable(1.5,-4.05,2.46,.91);
- for(const x of [.88,2.11])for(const side of [-1,1])chair(x,-4.05+side*.76,side===1?0:Math.PI);
- const diningRows=[.09,1.57,3.05,4.53];
- const tableWidth=1.68, tableX=front-.08-tableWidth/2;
- for(const [index,z] of diningRows.entries()){
-  diningTable(tableX,z,tableWidth,.71);
-  const twoSeatSide=index%2===0?1:-1;
-  for(const x of [tableX-.44,tableX+.44])chair(x,z+twoSeatSide*.51,twoSeatSide===1?0:Math.PI);
-  chair(tableX,z-twoSeatSide*.51,twoSeatSide===1?Math.PI:0);
+ function furnishedDiningTable(x,z,width,depth){
+  diningTable(x,z,width,depth);
+  const rowOffset=depth/2+.15,chairSpacing=width*.26;
+  for(const side of [-1,1])chair(x+side*chairSpacing,z+rowOffset,0);
+  chair(x,z-rowOffset,Math.PI);
  }
+ furnishedDiningTable(1.5,-4.05,2.46,.91);
+ const diningRows=[.09,1.57,3.05,4.53];
+ const tableWidth=1.68,tableX=front-.08-tableWidth/2;
+ for(const z of diningRows)furnishedDiningTable(tableX,z,tableWidth,.71);
  // F is the island; G contains the cabinets, sink and hob on the lower left.
  rounded(room,1.06,.79,3.34,-.79,.42,3.46,counter,.035);
  rounded(room,1.22,.09,3.47,-.79,.86,3.46,stone,.035);
@@ -62,5 +62,5 @@ export function createDayuanLounge({T,scene,box,rounded,cylinder,mat,centerX}){
  cylinder(room,.032,.18,-3.82,1.02,2.28,steel);
  box(room,.65,.025,.80,-3.49,.92,4.44,frame);
  for(const x of [-3.66,-3.34])for(const z of [4.25,4.61])cylinder(room,.103,.012,x,.94,z,steel);
- return {group:room,info:{seats:2,windowWall:'right',automaticDoor:true,reception:true,restaurant:true,diningTables:diningRows.length+1,chairsPerLowerTable:3,diningTablesAgainstGlass:true,island:true,kitchen:true,openKitchen:true,centerX}};
+ return {group:room,info:{seats:2,windowWall:'right',automaticDoor:true,reception:true,restaurant:true,diningTables:diningRows.length+1,chairsPerLowerTable:3,chairsPerDiningTable:3,diningTablesAgainstGlass:true,island:true,kitchen:true,openKitchen:true,centerX}};
 }

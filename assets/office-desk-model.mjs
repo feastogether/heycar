@@ -1,5 +1,5 @@
-import {deskDay,deskToys,deskPlants,plantHealth,fishHealth} from './office-desk.mjs?v=20261212-spaceperf1';
-import {deskItems,resolveDeskLayout} from './office-desk-layout.mjs?v=20261212-spaceperf1';
+import {deskDay,deskToys,deskPlants,plantHealth,fishHealth} from './office-desk.mjs?v=20261212-spaceperf2';
+import {deskItems,resolveDeskLayout} from './office-desk-layout.mjs?v=20261212-spaceperf2';
 
 export function createDeskAccessories({T,mat,box,rounded,cylinder,beam,pickables,request}){
  const dark=mat('#283638'),ivory=mat('#f4ead9'),ceramic=mat('#e0c1a0'),soil=mat('#554231');
