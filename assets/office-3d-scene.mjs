@@ -1,8 +1,9 @@
+import {createDayuanLounge} from './office-dayuan-scene.mjs?v=20261212-dayuan1';
 import {createOfficeHighway} from './office-highway.mjs?v=20261211-roadalign';
 import * as T from './vendor/office-three.mjs';
 import {OrbitControls} from './vendor/office-three.mjs';
 import {createDeskAccessories} from './office-desk-model.mjs?v=20261211-office-road1';
-import {createParking,parkingWestEdge} from './office-parking-scene.mjs?v=20261211-roadalign';
+import {createParking,parkingWestEdge} from './office-parking-scene.mjs?v=20261212-dayuan1';
 
 export function officeClockParts(now=new Date()){
  return {time:new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now),date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(now).replaceAll('-','/')};
@@ -39,16 +40,20 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
  const woodTexture=canvasTexture((ctx,w,h)=>{ctx.fillStyle='#97734d';ctx.fillRect(0,0,w,h);for(let x=0;x<w;x++){const v=Math.sin(x*1.7)*9+Math.sin(x*.17)*7;ctx.fillStyle='rgba('+(80+Math.round(v))+',49,22,.16)';ctx.fillRect(x,0,1,h);} },256,256);wood.map=woodTexture;wood.color.set('#ffffff');wood.needsUpdate=true;
  const labelLayer=host.querySelector('.o-labels');
  function feature(kind,mesh,point,title,parkingDetails){
-  mesh.userData.feature=kind;pickables.push(mesh);
-  const label=document.createElement('button');
-  label.type='button';label.dataset.oFeature=kind;label.setAttribute('aria-label',title);
-  label.addEventListener('click',()=>onFeature?.(kind));
+  const interactive=parkingDetails?.interactive!==false;
+  const label=document.createElement(interactive?'button':'span');
+  if(interactive){
+   mesh.userData.feature=kind;pickables.push(mesh);
+   label.type='button';
+   label.addEventListener('click',()=>onFeature?.(kind));
+  }
+  label.dataset.oFeature=kind;label.setAttribute('aria-label',title);
   if(parkingDetails){
-   label.className='o-parking-card';
+   label.className='o-parking-card o-parking-label'+(interactive?'':' is-readonly');
    const plate=document.createElement('strong'),status=document.createElement('span');
    plate.textContent=parkingDetails.plate;
    status.textContent=parkingDetails.status;
-   label.append(plate,status);labelLayer.append(label);
+   label.append(plate);if(parkingDetails.status)label.append(status);labelLayer.append(label);
   }else{
    label.className='o-world-feature o-feature-quiet';
    label.textContent=title;host.querySelector('.o-labels').append(label);
@@ -239,6 +244,10 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   return !sightRay.intersectObjects(sightBlockers,false).some(hit=>objectVisible(hit.object));
  }
  const parkingLot=createParking(scene,{vehicles:parking,feature,removeFeature,request});
+ const dayuan=createDayuanLounge({T,scene,box,rounded,cylinder,mat});
+ const dayuanParking=createParking(scene,{feature,removeFeature,request,site:'dayuan',origin:46.3});
+ dayuan.group.visible=false;dayuanParking.setVisible(false);
+
  const highway=showHighway?createOfficeHighway({T,scene,box,rounded,cylinder,mat,labelLayer,request,left:parkingWestEdge,right:Math.max(...footprint.map(([x])=>x))}):null;
  const halo=new T.Mesh(new T.RingGeometry(.33,.37,48),new T.MeshBasicMaterial({color:'#bc9757',side:T.DoubleSide,transparent:true,opacity:.9,depthWrite:false}));halo.rotation.x=-Math.PI/2;halo.visible=false;scene.add(halo);materials.push(halo.material);
  function update(values,directory=people){seats=values;people=directory;for(const s of seats){const g=groups.get(s.id);g.position.set(s.x,0,s.z);g.rotation.y=s.angle*Math.PI/180;const l=labels.get(s.id),person=people.find(p=>p.id===s.person_id);figures.get(s.id).visible=!!person;const laptop=laptops.get(s.id);if(laptop)laptop.visible=!!person;if(!l._avatarReady||l._person!==person){l._avatarReady=true;l._person=person;l.replaceChildren();const placeholder=document.createElement('span');placeholder.className='o-avatar-fallback';placeholder.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="11" r="5"/><path d="M6 29v-4a10 10 0 0 1 20 0v4"/></svg>';l.append(placeholder);if(person?.avatar_url){const img=document.createElement('img');img.src=person.avatar_url;img.alt=person.name+'的頭像';img.referrerPolicy='no-referrer';img.addEventListener('error',()=>img.remove(),{once:true});l.append(img);}const badge=document.createElement('small');badge.textContent=person?.name||'空位';l.append(badge);}l.title=s.code+' · '+(s.name||'空位');l.setAttribute('aria-label',l.title);l.classList.toggle('is-occupied',!!s.person_id);l.classList.toggle('is-selected',selected===s.id);}select(selected,false);request();}
@@ -269,6 +278,10 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
    pos=new T.Vector3(-12.2+distance*.5,distance,aspect<.85?distance*.46:distance*.23);
   }else if(mode==='huaxin'){
    target=new T.Vector3(0,.3,0);pos=new T.Vector3(2,Math.max(20,19/aspect),9);
+  }else if(mode==='dayuan'){
+   const depth=Math.max(12.8,dayuanParking.info().length*2.8+.8);
+   const distance=Math.max(25,depth*1.35,24/aspect,depth/(.85*aspect));
+   target=new T.Vector3(33,.25,0);pos=new T.Vector3(33+distance*.12,distance,distance*.20);
   }else if(mode==='fuzhong'){
    target=new T.Vector3(11,.3,0);pos=new T.Vector3(11,Math.max(11,8.6/aspect),4);
   }else if(mode==='plan'){
@@ -291,18 +304,19 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
     continue;
    }
    // These controls are keyboard shortcuts rather than labels projected onto models.
-   item.label.hidden=currentMode==='parking'||currentMode==='fuzhong';
+   item.label.hidden=['parking','fuzhong','dayuan'].includes(currentMode);
   }
  }
  function paint(){
   frame=0;if(disposed||!host.isConnected)return;
   if(tween){let p=Math.min(1,(performance.now()-tween.start)/Math.max(tween.duration,1));p=1-Math.pow(1-p,3);camera.position.lerpVectors(tween.from,tween.to,p);controls.target.lerpVectors(tween.targetFrom,tween.target,p);controls.update();if(p>=1)tween=null;}
   const animatingDesk=accessories.animate(performance.now());
-  const isParking=currentMode==='parking';
+  const isParking=currentMode==='parking',isDayuan=currentMode==='dayuan';
   for(const object of officeObjects){
-   object.visible=!isParking&&(currentMode!=='fuzhong'||fuzhongObjects.has(object))&&(currentMode!=='huaxin'||!fuzhongObjects.has(object));
+   object.visible=!isParking&&!isDayuan&&(currentMode!=='fuzhong'||fuzhongObjects.has(object))&&(currentMode!=='huaxin'||!fuzhongObjects.has(object));
   }
   parkingLot.setVisible(isParking||currentMode==='overview');
+  dayuan.group.visible=isDayuan;dayuanParking.setVisible(isDayuan);
   halo.visible=!!selected&&objectVisible(groups.get(selected));
   highway?.paint(camera,currentMode,host.clientWidth,host.clientHeight);
   camera.position.y=Math.max(.25,camera.position.y);ceiling.visible=currentMode==='seat'&&camera.position.y<2.5&&Math.abs(camera.position.x)<6&&Math.abs(camera.position.z)<6.3;renderer.render(scene,camera);
@@ -386,5 +400,5 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   led.material.color.set(color);led.material.emissive.set(color);request();
  }
  setPrinterStatus('unavailable');
- return {updateHighway:rows=>highway?.update(rows),updateStatus,setPrinterStatus,updateDesk:(rows,day)=>accessories.update(seats,rows,day),toggleDrawer:accessories.toggleDrawer,feedFish:accessories.feed,updateParking:values=>parkingLot.update(values),toggleLamp,lighting:mode=>{sun.color.set(mode==='warm'?'#ffd4a1':mode==='evening'?'#b2c5ee':'#fff3d0');sun.intensity=mode==='evening'?1.6:3.6;renderer.toneMappingExposure=mode==='evening'?.95:1.2;request();},update,select,labels:show=>{showCodes=show;request();},view:targetView,zoom:factor=>{camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);controls.update();request();},dispose(){disposed=true;accessories.dispose();parkingLot.dispose();highway?.dispose();clearInterval(clockTimer);cancelAnimationFrame(frame);abort.abort();resizeObserver.disconnect();controls.dispose();const geo=new Set();scene.traverse(o=>{if(o.geometry)geo.add(o.geometry);});for(const g of geo)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();for(const l of labels.values())l.remove();for(const f of features.values())f.label.remove();clockAccessible.remove();},info:()=>({mode:currentMode,highway:highway?.count()||0,highwayBounds:highway?.bounds(),desks:accessories.info(),position:camera.position.toArray(),target:controls.target.toArray(),seats:groups.size,laptops:[...laptops].filter(([,laptop])=>laptop.visible).map(([id])=>id),fuzhongFootprint:footprint,figures:[...figures].filter(([,figure])=>figure.visible).map(([id])=>id),parking:parkingLot.info(),exteriorWindows:2,removedRearWall:true,clock:{text:clockText,position:clockFrame.getWorldPosition(new T.Vector3()).toArray()},copier:{position:copier.position.toArray(),replacedCabinet:'C01'},chairs:[...chairs].map(([id,chair])=>({id,position:chair.getWorldPosition(new T.Vector3()).toArray()})),ceiling:ceiling.visible,animating:!!tween,lastPick,deskTargets:pickables.filter(o=>o.userData.deskAction).map(o=>{const p=o.getWorldPosition(new T.Vector3()).project(camera);return {id:o.userData.seatId,action:o.userData.deskAction,x:(p.x*.5+.5)*host.clientWidth,y:(-p.y*.5+.5)*host.clientHeight};}),lamps:[...lamps].map(([id,l])=>({id,on:l.on,litShade:l.shade.material.emissiveIntensity>0&&l.shade.material.emissive.getHex()!==0,litDesk:l.pool.visible}))})};
+ return {updateHighway:rows=>highway?.update(rows),updateStatus,setPrinterStatus,updateDesk:(rows,day)=>accessories.update(seats,rows,day),toggleDrawer:accessories.toggleDrawer,feedFish:accessories.feed,updateParking:(values,north=[])=>{parkingLot.update(values);dayuanParking.update(north);},toggleLamp,lighting:mode=>{sun.color.set(mode==='warm'?'#ffd4a1':mode==='evening'?'#b2c5ee':'#fff3d0');sun.intensity=mode==='evening'?1.6:3.6;renderer.toneMappingExposure=mode==='evening'?.95:1.2;request();},update,select,labels:show=>{showCodes=show;request();},view:targetView,zoom:factor=>{camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);controls.update();request();},dispose(){disposed=true;accessories.dispose();parkingLot.dispose();dayuanParking.dispose();highway?.dispose();clearInterval(clockTimer);cancelAnimationFrame(frame);abort.abort();resizeObserver.disconnect();controls.dispose();const geo=new Set();scene.traverse(o=>{if(o.geometry)geo.add(o.geometry);});for(const g of geo)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();for(const l of labels.values())l.remove();for(const f of features.values())f.label.remove();clockAccessible.remove();},info:()=>({mode:currentMode,highway:highway?.count()||0,highwayBounds:highway?.bounds(),desks:accessories.info(),position:camera.position.toArray(),target:controls.target.toArray(),seats:groups.size,laptops:[...laptops].filter(([,laptop])=>laptop.visible).map(([id])=>id),fuzhongFootprint:footprint,figures:[...figures].filter(([,figure])=>figure.visible).map(([id])=>id),parking:parkingLot.info(),dayuan:{...dayuan.info,parking:dayuanParking.info()},exteriorWindows:2,removedRearWall:true,clock:{text:clockText,position:clockFrame.getWorldPosition(new T.Vector3()).toArray()},copier:{position:copier.position.toArray(),replacedCabinet:'C01'},chairs:[...chairs].map(([id,chair])=>({id,position:chair.getWorldPosition(new T.Vector3()).toArray()})),ceiling:ceiling.visible,animating:!!tween,lastPick,deskTargets:pickables.filter(o=>o.userData.deskAction).map(o=>{const p=o.getWorldPosition(new T.Vector3()).project(camera);return {id:o.userData.seatId,action:o.userData.deskAction,x:(p.x*.5+.5)*host.clientWidth,y:(-p.y*.5+.5)*host.clientHeight};}),lamps:[...lamps].map(([id,l])=>({id,on:l.on,litShade:l.shade.material.emissiveIntensity>0&&l.shade.material.emissive.getHex()!==0,litDesk:l.pool.visible}))})};
 }

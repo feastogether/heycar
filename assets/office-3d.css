@@ -125,3 +125,15 @@
  .o-road-driver{font-size:9px;padding:1px 3px}
 }
 .o-plant-care[data-health=dead]{background:#f8e6e3;color:#8e3830}
+
+.o-stage .o-parking-label{
+ display:flex;min-width:0;min-height:0;padding:2px 5px;gap:3px;flex-direction:row;align-items:center;border-radius:4px;
+ background:#18242ce8;border:1px solid transparent;color:#fff;box-shadow:none
+}
+.o-stage .o-parking-label :is(strong,span){font-size:11px;line-height:1.15;color:inherit;max-width:none}
+.o-stage .o-parking-label.is-readonly{pointer-events:none;cursor:default}
+.o-stage .o-parking-label:is(:hover,:focus-visible){background:#273743;border-color:#aac2ce;color:#fff}
+@media(max-width:760px){
+ .o-stage .o-parking-label{padding:1px 3px;gap:2px}
+ .o-stage .o-parking-label :is(strong,span){font-size:9px}
+}

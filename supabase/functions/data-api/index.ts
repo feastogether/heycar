@@ -1,3 +1,4 @@
+import { officePlateKey, officeVehiclePresence } from "./office-vehicle-presence.mjs";
 import { officeMovingDrivers, satelliteSpeed } from "./satellite-motion.mjs";
 import {mailPrintStaffActions,mailPrintDeviceActions,createMailPrintHandler} from './mail-printing.mjs';
 import {officeFeatureActions,createOfficeFeatureHandler} from './office-features.mjs';
@@ -625,6 +626,27 @@ async function loadEupVehicleSnapshot(options: { carUnicode?: string } = {}) {
   const data = eupSnapshotCache!.data;
   const vehicles = options.carUnicode ? data.vehicles.filter((vehicle: any) => vehicle.car_unicode === options.carUnicode) : data.vehicles;
   return { ...data, vehicles, total: vehicles.length };
+}
+
+// Cache only the minimal fleet projection for the lifetime of this satellite snapshot.
+const officeParkingDirectories = new WeakMap<object, Promise<any[]>>();
+function loadOfficeParkingDirectory(vehicles: any[]) {
+  if (!vehicles.length) return Promise.resolve([]);
+  const cached = officeParkingDirectories.get(vehicles);
+  if (cached) return cached;
+  const loading = (async () => {
+    const plates = [...new Set(vehicles.flatMap(vehicle => {
+      const plate = String(vehicle.plate_no || "").trim().toUpperCase();
+      const key = officePlateKey(plate);
+      return /^[A-Z0-9-]{2,16}$/.test(plate) && key ? [plate, key, key.replace(/^([A-Z]+)(\d+)$/, "$1-$2")] : [];
+    }))];
+    if (!plates.length) return [];
+    const result = await db.from("vehicles").select("id,plate_no,brand,model,status,lease_status,assigned_driver_names").in("plate_no", plates);
+    if (result.error) throw result.error;
+    return result.data || [];
+  })().catch(error => {officeParkingDirectories.delete(vehicles);throw error;});
+  officeParkingDirectories.set(vehicles, loading);
+  return loading;
 }
 
 async function fetchEupVehicleSnapshot(options: { carUnicode?: string } = {}) {
@@ -1717,7 +1739,14 @@ Deno.serve(async (req) => {
     if (body.action === "office_moving_vehicles") {
       if (session.session_type !== "admin" || !await adminCan(session,"satelliteMonitor")) return json({ error: "ADMIN_PERMISSION_DENIED" }, 403);
       const snapshot = await loadEupVehicleSnapshot();
-      return json({ drivers: officeMovingDrivers(snapshot.vehicles || []), configured: snapshot.configured });
+      const vehicles = snapshot.vehicles || [];
+      let parking = null;
+      try {
+        if (snapshot.configured) parking = officeVehiclePresence(vehicles, await loadOfficeParkingDirectory(vehicles));
+      } catch (error) {
+        console.error("office parking directory unavailable",error instanceof Error ? error.message : "unknown");
+      }
+      return json({ drivers: officeMovingDrivers(vehicles), configured: snapshot.configured, parking });
     }
     if (body.action === "eup_vehicle_snapshot") {
       if (session.session_type !== "admin" || !await adminCan(session,"satelliteMonitor")) {

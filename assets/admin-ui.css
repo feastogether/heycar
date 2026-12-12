@@ -161,3 +161,30 @@ body:has(.admin-shell) .modal-actions>.error{flex:1 1 100%;margin:0}
 .staff-permission-table thead{background:#f1f5f8}
 .staff-permission-table tbody tr:nth-child(even){background:#f8fafb}
 .staff-management-tabs{flex-wrap:wrap}
+
+@media(max-width:720px){
+ .driver-editor-modal.modal{width:min(calc(100% - 16px),570px);max-height:calc(100dvh - 16px);min-width:0;margin:auto;padding:0;overflow:hidden}
+ .driver-editor-modal .modal-title{padding:10px 12px}
+ .driver-editor-modal .modal-form-body{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;overflow-x:hidden}
+ .driver-editor-modal .modal-form-body>*,
+ .driver-editor-modal .modal-form-body .field{min-width:0}
+ .driver-editor-modal .modal-form-body :is(input:not([type=checkbox]),select,textarea){box-sizing:border-box;max-width:100%;min-width:0;font-size:16px}
+ .driver-editor-modal .modal-form-body input[type=date]{display:block;width:100%;inline-size:100%;min-inline-size:0;min-height:42px;padding-inline:7px;-webkit-appearance:none;appearance:none}
+ .driver-editor-modal .modal-form-body input[type=date]::-webkit-date-and-time-value{margin:0;min-height:1.2em;text-align:start}
+ .driver-editor-modal .modal-form-body :is(input[name=residential_address],input[name=mailing_address],input[name=email]){width:100%}
+ .driver-editor-modal .modal-form-body>.field:has(> :is([name=residential_address],[name=mailing_address],[name=email])){grid-column:1/-1}
+ .driver-editor-modal .modal-form-body .form-section-title{margin:0;padding:8px 9px}
+ .driver-editor-modal .driver-photo-inline{min-width:0;max-width:100%;gap:6px;padding:7px}
+ .driver-editor-modal .driver-file-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .driver-editor-modal .driver-file-box{gap:5px;padding:6px}
+ .driver-editor-modal .driver-file-box-head{gap:3px}
+ .driver-editor-modal .driver-file-drop{min-height:52px;gap:2px;padding:4px}
+ .driver-editor-modal .driver-file-drop-icon{width:17px;height:17px;font-size:14px}
+ .driver-editor-modal .driver-file-actions:empty,.driver-editor-modal .driver-file-list:empty{display:none}
+ .driver-editor-modal .driver-file-grid .field{margin:0}
+ .driver-editor-modal .driver-file-grid input[type=file]{width:100%;max-width:100%;font-size:16px}
+ .driver-editor-modal .assigned-vehicle-summary{min-width:0;overflow-wrap:anywhere}
+ .driver-editor-modal .modal-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px 10px max(8px,env(safe-area-inset-bottom));flex:none}
+ .driver-editor-modal .modal-actions .modal-save-error{grid-column:1/-1;margin:0}
+ .driver-editor-modal .modal-actions button{width:100%;min-width:0;min-height:42px;margin:0;padding:6px 8px;white-space:nowrap}
+}

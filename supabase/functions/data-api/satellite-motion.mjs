@@ -6,7 +6,7 @@ export function satelliteSpeed(value) {
   return Number.isFinite(speed) && speed >= MIN_MOVING_SPEED ? Math.round(speed) : 0;
 }
 
-function fixTimestamp(value) {
+export function satelliteFixTimestamp(value) {
   const input = String(value || "").trim();
   const match = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[T ](\d{1,2}):(\d{2})(.*)$/.exec(input);
   if (!match) return NaN;
@@ -29,7 +29,7 @@ function givenName(value) {
 export function officeMovingDrivers(vehicles, now = Date.now()) {
   return vehicles.flatMap(vehicle => {
     if (!vehicle.has_position || /停車|靜止|熄火|離線|park|stop|offline/i.test(vehicle.status || "")) return [];
-    const age = now - fixTimestamp(vehicle.gps_time);
+    const age = now - satelliteFixTimestamp(vehicle.gps_time);
     if (!satelliteSpeed(vehicle.speed) || !(age >= -60_000 && age <= MAX_FIX_AGE)) return [];
     return [{ name: givenName(vehicle.driver?.split(/[、/／]/)[0]) || "未指定司機" }];
   });

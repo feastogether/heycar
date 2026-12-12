@@ -6181,8 +6181,8 @@
   async function mountOfficeSpacePage(){
     const root=document.getElementById('officeSpacePage');if(!state.admin||state.adminView!=='officeSpace'||!root||officeSpaceHost===root)return;
     disposeOfficeSpace();officeSpaceHost=root;const mountId=officeSpaceMountId,current=()=>officeSpaceHost===root&&root.isConnected&&state.admin&&state.adminView==='officeSpace'&&officeSpaceMountId===mountId;let controller;fitOfficeSpacePage();
-    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261211-roadflat';document.head.append(link);}
-      const {mount}=await import('./assets/office-3d.mjs?v=20261211-roadalign');if(!current())return;await ensureAdminWorkspaceData('home');if(!current())return;
+    try{if(!document.getElementById('office3dStyle')){const link=document.createElement('link');link.id='office3dStyle';link.rel='stylesheet';link.href='./assets/office-3d.css?v=20261212-dayuan1';document.head.append(link);}
+      const {mount}=await import('./assets/office-3d.mjs?v=20261212-dayuan1');if(!current())return;await ensureAdminWorkspaceData('home');if(!current())return;
       const shared=await apiRequest('office_space_load');if(!current())return;
       const people=(state.data.admin_users||[]).filter(p=>p.active!==false).map(p=>({id:p.id,name:p.name,avatar_url:avatarProfiles.find(a=>a.actor_id===p.id&&a.actor_type==='admin')?.avatar_url||p.avatar_url||''})),me=currentAdminChatId();if(!people.some(p=>p.id===me))people.unshift({id:me,name:currentAdminChatName(),avatar_url:avatarProfiles.find(a=>a.actor_id===me&&a.actor_type==='admin')?.avatar_url||state.adminProfile?.avatar_url||(me==='super-admin'?'./assets/heycar-afide-logo.png':'')});
       const sharedPeople=(shared.people||[]).map(p=>({...p,active:true,avatar_url:people.find(x=>x.id===p.id)?.avatar_url||''}));for(const p of people)if(!sharedPeople.some(x=>x.id===p.id))sharedPeople.push(p);
@@ -9288,7 +9288,7 @@
       ${input("birthday", "生日", formDate(d.birthday), "date")}
       ${input("email", "電子信箱", d.email, "email")}
       ${select("guide_license", "導遊證", d.guide_license || "", [["", "未設定"], ["有", "有"], ["無", "無"]])}
-      <div class="form-section-title field full">聯絡與個人資料</div>
+      <div class="form-section-title field full">車隊與服務</div>
       ${select("dealer_partner_id", "所屬車隊／車商", d.dealer_partner_id || "", dealerPartnerOptions(d.dealer_partner_id || "", "請選擇所屬車隊／車商"), true)}
       <div class="field"><label>區域</label><select name="region"><option value="">未設定</option>${d.region && !["北部","中部","南部","花東","其他"].includes(d.region) ? `<option selected value="${escapeHtml(d.region)}">${escapeHtml(d.region)}（原資料）</option>` : ""}${["北部","中部","南部","花東","其他"].map(region=>`<option ${d.region===region?"selected":""}>${region}</option>`).join("")}</select></div>
       ${input("group_name", "編組", d.group_name)}

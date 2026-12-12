@@ -61,6 +61,25 @@ for(const width of [320,375,414]){
  assert(await row.locator('.driver-row-actions').evaluate(withinViewport),'driver controls fit '+width);
  assert(await row.locator('[data-line-test]').isVisible(),'bound-driver LINE action still visible');
 }
+await page.locator('.driver-management-row').filter({hasText:'測試司機一'}).first().locator('[data-modal=driver]').click();
+const driverEditor=page.locator('.driver-editor-modal');
+await driverEditor.waitFor();
+assert((await driverEditor.locator('.modal-form-body label').count())>=34,'full original driver field list remains');
+assert.equal(await driverEditor.locator('.driver-file-grid input[type=file]').count(),7,'all document inputs retained');
+for(const width of [320,375,414]){
+ await page.setViewportSize({width,height:780});
+ const measured=await driverEditor.evaluate(el=>{
+  const body=el.querySelector('.modal-form-body'),bounds=body.getBoundingClientRect();
+  const inputs=[...body.querySelectorAll('input[type=date],input[type=file],select,textarea')];
+  const buttons=[...el.querySelectorAll('.modal-actions button')].map(e=>e.getBoundingClientRect());
+  const overflow=inputs.filter(input=>input.getClientRects().length).filter(input=>{const r=input.getBoundingClientRect();return r.left<bounds.left-1||r.right>bounds.right+1;}).map(input=>input.name||input.dataset.documentLabel||input.type);
+  return {overlap:body.scrollWidth>body.clientWidth+1,overflow,footer:Math.abs(buttons[0].top-buttons[1].top)<1&&buttons[0].right<=buttons[1].left&&buttons[1].right<=innerWidth};
+ });
+ assert.deepEqual(measured,{overlap:false,overflow:[],footer:true},'driver editor fields and footer fit '+width);
+}
+await driverEditor.locator('[name=notes]').scrollIntoViewIfNeeded();
+assert(await driverEditor.locator('[name=notes]').isVisible());
+await driverEditor.locator('[data-close-modal]').click();
 await page.locator('[data-admin-view=officeSpace]').evaluate(el=>el.click());
 await page.locator('.o-road-driver').getByText('小明').waitFor();
 const requestsAfterEntry=roadRequests;
