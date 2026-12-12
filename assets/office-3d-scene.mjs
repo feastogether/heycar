@@ -1,9 +1,9 @@
-import {createDayuanLounge} from './office-dayuan-scene.mjs?v=20261212-dayuan2';
+import {createDayuanLounge} from './office-dayuan-scene.mjs?v=20261212-dayuan3';
 import {createOfficeHighway} from './office-highway.mjs?v=20261211-roadalign';
 import * as T from './vendor/office-three.mjs';
 import {OrbitControls} from './vendor/office-three.mjs';
 import {createDeskAccessories} from './office-desk-model.mjs?v=20261211-office-road1';
-import {createParking,parkingWestEdge} from './office-parking-scene.mjs?v=20261212-dayuan2';
+import {createParking,parkingWestEdge} from './office-parking-scene.mjs?v=20261212-dayuan3';
 
 export function officeClockParts(now=new Date()){
  return {time:new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now),date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(now).replaceAll('-','/')};
@@ -291,7 +291,7 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   }else{
    const east=dayuanX+17.8,west=parkingWestEdge,mid=(east+west)/2;
    const distance=Math.max(35,(east-west)*1.08/(2*Math.tan(Math.PI*42/360)*aspect));
-   target=new T.Vector3(mid,.30,highway?-1.5:0);pos=new T.Vector3(mid+1.4,distance,distance*.38);
+   target=new T.Vector3(mid,.30,highway?-1.5:0);pos=new T.Vector3(mid+1.4,distance,distance*.61);
   }
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   tween={from:camera.position.clone(),targetFrom:controls.target.clone(),to:pos,target,start:performance.now(),duration:reduced?0:650};request();
