@@ -11,7 +11,69 @@
  root.onsubmit=e=>{e.preventDefault();if(e.target.matches('.off-filters')){const f=new FormData(e.target);search=String(f.get('search')||'').trim();filter=f.get('status');page=1;void load();}};
  root.onclick=async e=>{const b=e.target.closest('button');if(!b||loading)return;if(b.hasAttribute('data-off-refresh'))void load();if(b.dataset.page){page=Number(b.dataset.page);void load();}if(b.hasAttribute('data-off-create'))void create();if(b.dataset.offOpen)void open(b.dataset.offOpen);};
  function makeDialog(title){dialog?.close();dialog=document.createElement('dialog');dialog.className='off-dialog';dialog.innerHTML='<header><h3>'+esc(title)+'</h3><button type="button" class="ghost-btn" data-off-close aria-label="關閉">×</button></header><div class="off-body"></div><footer><span data-off-message role="status"></span><button class="ghost-btn" type="button" data-off-close>關閉</button></footer>';document.body.append(dialog);dialog.showModal();const current=dialog;current.oncancel=e=>{if(current.dataset.busy||current.dataset.confirming)e.preventDefault();};dialog.querySelectorAll('[data-off-close]').forEach(b=>b.onclick=()=>{if(!current.dataset.busy&&!current.dataset.confirming)current.close();});dialog.onclose=()=>{current.remove();if(dialog===current)dialog=null;void load();};return dialog;}
- async function create(){const d=makeDialog('新增退隊申請');d.querySelector('.off-body').innerHTML='<p>載入司機清單…</p>';try{const directory=(await api('offboarding_directory')).data;const labels=directory.drivers.map(x=>({...x,label:x.name+(x.dealer_name?' · '+x.dealer_name:'')}));d.querySelector('.off-body').innerHTML='<form data-create><div class="off-grid"><label class="off-field"><span>選擇司機</span><input list="off-driver-list" name="driver" placeholder="輸入姓名搜尋" required autocomplete="off"><datalist id="off-driver-list">'+labels.map(x=>'<option value="'+esc(x.label)+'"></option>').join('')+'</datalist></label>'+field('leave_on','離職日期',today(),'date')+'</div><label class="off-field"><span>離職原因</span><textarea name="reason" required maxlength="2000" rows="4"></textarea></label><div class="off-form-actions"><button class="primary-btn">建立申請</button></div><p data-error role="alert"></p></form>';const requestId=crypto.randomUUID();d.querySelector('form').onsubmit=async e=>{e.preventDefault();if(d.dataset.busy)return;const f=new FormData(e.target),matches=labels.filter(x=>x.label===f.get('driver'));if(matches.length!==1){e.target.querySelector('[data-error]').textContent='請從下拉結果選擇唯一司機；重名請先至駕駛管理核對。';return;}d.dataset.busy='1';e.target.querySelector('button').disabled=true;try{const r=await api('offboarding_write',{operation:'create',data:{request_id:requestId,driver_id:matches[0].id,leave_on:f.get('leave_on'),reason:f.get('reason')}});onChanged();delete d.dataset.busy;d.onclose=()=>d.remove();d.close();dialog=null;void open(r.data.id);}catch(error){e.target.querySelector('[data-error]').textContent=error.message;}finally{delete d.dataset.busy;const b=e.target.querySelector('button');if(b)b.disabled=false;}};}catch(e){d.querySelector('.off-body').innerHTML='<p role="alert">'+esc(e.message)+'</p>';}}
+ async function create(){
+  const d=makeDialog('新增退隊申請'),body=d.querySelector('.off-body');
+  body.innerHTML='<p>載入司機清單…</p>';
+  try{
+   const directory=(await api('offboarding_directory')).data;
+   if(!d.open)return;
+   const drivers=directory.drivers,byId=new Map(drivers.map(driver=>[driver.id,driver]));
+   const searchId='off-driver-'+crypto.randomUUID(),resultsId=searchId+'-results';
+   body.innerHTML='<form data-create><div class="off-grid"><div class="off-field off-driver-picker"><label for="'+searchId+'">選擇司機</label><input id="'+searchId+'" type="search" name="driver" placeholder="輸入姓名或車商" required autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="'+resultsId+'" aria-expanded="false"><div id="'+resultsId+'" class="off-driver-results" role="listbox" aria-label="符合的司機" hidden></div><input type="hidden" name="driver_id"></div>'+field('leave_on','離職日期',today(),'date')+'</div><label class="off-field"><span>離職原因</span><textarea name="reason" required maxlength="2000" rows="4"></textarea></label><div class="off-form-actions"><button type="submit" class="primary-btn">建立申請</button></div><p data-error role="alert"></p></form>';
+   const form=body.querySelector('form'),input=form.elements.driver,selection=form.elements.driver_id;
+   const list=form.querySelector('.off-driver-results'),errorText=form.querySelector('[data-error]'),submit=form.querySelector('[type=submit]');
+   const normalize=value=>String(value??'').normalize('NFKC').trim().toLowerCase();
+   const requestId=crypto.randomUUID();
+   const hide=()=>{list.hidden=true;input.setAttribute('aria-expanded','false');};
+   function paintMatches(){
+    const q=normalize(input.value);
+    if(!q||selection.value){hide();return;}
+    const matches=drivers.filter(driver=>[driver.name,driver.dealer_name].some(text=>normalize(text).includes(q)));
+    list.innerHTML=matches.slice(0,12).map(driver=>'<button type="button" role="option" data-off-driver-id="'+esc(driver.id)+'"><strong>'+esc(driver.name)+'</strong><small>'+esc([driver.dealer_name,driver.onboard_date?'上線 '+driver.onboard_date:''].filter(Boolean).join(' · '))+'</small></button>').join('')||'<p role="status">沒有符合的司機</p>';
+    if(matches.length>12)list.insertAdjacentHTML('beforeend','<p>另有 '+(matches.length-12)+' 位，請縮小搜尋範圍</p>');
+    list.hidden=false;
+    input.setAttribute('aria-expanded','true');
+   }
+   function choose(button){
+    const driver=byId.get(button.dataset.offDriverId);
+    if(!driver)return;
+    selection.value=driver.id;
+    input.value=driver.name+(driver.dealer_name?' · '+driver.dealer_name:'');
+    errorText.textContent='';
+    hide();
+   }
+   input.oninput=event=>{selection.value='';errorText.textContent='';if(event.isComposing)hide();else paintMatches();};
+   input.oncompositionend=paintMatches;
+   input.onfocus=paintMatches;
+   input.onkeydown=event=>{
+    if(event.isComposing)return;
+    if(event.key==='ArrowDown'&&!list.hidden){event.preventDefault();list.querySelector('button')?.focus();}
+    if(event.key==='Escape'&&!list.hidden){event.preventDefault();event.stopPropagation();hide();}
+    if(event.key==='Enter'&&!list.hidden){event.preventDefault();const entries=list.querySelectorAll('button');if(entries.length===1)choose(entries[0]);else entries[0]?.focus();}
+   };
+   list.onpointerdown=event=>{if(event.target.closest('button'))event.preventDefault();};
+   list.onclick=event=>{const button=event.target.closest('[data-off-driver-id]');if(button)choose(button);};
+   list.onkeydown=event=>{
+    if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();(event.key==='ArrowDown'?event.target.nextElementSibling:event.target.previousElementSibling)?.focus();}
+    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();input.focus();hide();}
+   };
+   d.addEventListener('click',event=>{if(!event.target.closest('.off-driver-picker'))hide();},true);
+   form.addEventListener('focusout',event=>{if(event.relatedTarget&&!event.relatedTarget.closest('.off-driver-picker'))hide();});
+   form.onsubmit=async event=>{
+    event.preventDefault();
+    if(d.dataset.busy)return;
+    const driver=byId.get(selection.value);
+    if(!driver){errorText.textContent='請從搜尋結果選擇司機。';input.focus();paintMatches();return;}
+    const values=new FormData(form);
+    d.dataset.busy='1';submit.disabled=true;
+    try{
+     const response=await api('offboarding_write',{operation:'create',data:{request_id:requestId,driver_id:driver.id,leave_on:values.get('leave_on'),reason:values.get('reason')}});
+     onChanged();delete d.dataset.busy;d.onclose=()=>d.remove();d.close();dialog=null;void open(response.data.id);
+    }catch(error){errorText.textContent=error.message;}
+    finally{delete d.dataset.busy;submit.disabled=false;}
+   };
+  }catch(error){if(d.open)body.innerHTML='<p role="alert">'+esc(error.message)+'</p>';}
+ }
  async function open(id){const d=makeDialog('退隊案件');d.querySelector('.off-body').textContent='載入案件…';let c,photos=[];try{const response=await api('offboarding_detail',{id});c=response.data;access=response.access||access;}catch(e){d.querySelector('.off-body').textContent=e.message;return;}
  const stamp=a=>a?esc(a.actor?.name||'')+' · '+esc(a.date)+' · '+new Date(a.recorded_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'尚未簽認';
  const frozen=()=>['closed','cancelled'].includes(c.status);

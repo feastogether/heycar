@@ -188,3 +188,9 @@ body:has(.admin-shell) .modal-actions>.error{flex:1 1 100%;margin:0}
  .driver-editor-modal .modal-actions .modal-save-error{grid-column:1/-1;margin:0}
  .driver-editor-modal .modal-actions button{width:100%;min-width:0;min-height:42px;margin:0;padding:6px 8px;white-space:nowrap}
 }
+@media(max-width:760px){
+ .acc-picker .acc-options,.payment-driver-picker .payment-driver-results{position:static;max-height:9rem;box-shadow:none;margin-top:4px;overscroll-behavior:contain}
+ .acc-picker .acc-options button,.payment-driver-picker .payment-driver-results button,.vi-handover-picker .vi-quick-results button{min-height:44px}
+ .acc-dialog .acc-picker input[type=search],.payment-driver-picker input[type=search],.vi-handover-picker input,.driver-history-picker input[data-driver-history-search],.driver-select-picker input[data-driver-select-search],.vc-fields input[type=search]{font-size:16px}
+}
+.vi-handover-picker{min-width:0}

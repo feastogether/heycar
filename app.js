@@ -134,18 +134,18 @@
   function ensureOptionalLibrary(name) {
     const libraries = {
       officeOrders:["HeycarOfficeOrders","./assets/office-orders.js?v=20261125-1"],
-      vehicleChanges:["HeycarVehicleChanges","./assets/vehicle-changes.js?v=20261124-7"],
-      accidents:["HeycarAccidents","./assets/accidents.js?v=20261202-4"],
+      vehicleChanges:["HeycarVehicleChanges","./assets/vehicle-changes.js?v=20261212-picker1"],
+      accidents:["HeycarAccidents","./assets/accidents.js?v=20261212-picker1"],
       officeFeatures:["HeycarOfficeFeatures","./assets/office-features.js?v=20261210-parking1"],
       serviceManagement:["HeycarServiceManagement","./assets/service-management.js?v=20261211-review1"],
-      offboarding:["HeycarOffboarding","./assets/driver-offboarding.js?v=20261201-1"],
+      offboarding:["HeycarOffboarding","./assets/driver-offboarding.js?v=20261212-picker1"],
       staff:["HeycarStaffManagement","./assets/staff-management.js?v=20261211-road3d"],
       notifications:["HeycarStaffNotifications","./assets/staff-notifications.js?v=20261201-1"],
       office:["HeycarOfficeTodos","./assets/office-todos.js?v=20261121-4"],
-      payments:["HeycarPayments","./assets/admin-payments.js?v=20261206-1"],
+      payments:["HeycarPayments","./assets/admin-payments.js?v=20261212-picker1"],
       equipmentTools:["HeycarEquipmentTools","./assets/equipment-tools.js?v=20261210-1"],
       benefits:["HeycarBenefits","./assets/driver-benefits.js?v=20261211-office-road1"],
-      inspections:["HeycarVehicleInspections","./assets/vehicle-inspections.js?v=20261207-1"],
+      inspections:["HeycarVehicleInspections","./assets/vehicle-inspections.js?v=20261212-picker1"],
       reporting:["HeycarDriverReporting","./assets/driver-reporting.js?v=20261210-reporting1"],
       archive:["HeycarArchive","./assets/archive-download.js?v=20261120-1"],
       mailPrint:["HeycarMailPrinting","./assets/mail-printing.js?v=20261211-sticker3"],
@@ -12047,6 +12047,7 @@
     }
   }
 
+  const originalDriverOptions=new WeakMap();
   function renderDriverHistorySuggestions(input) {
     const picker = input?.closest(".driver-history-picker");
     const suggestions = picker?.querySelector("[data-driver-history-suggestions]");
@@ -12154,11 +12155,13 @@
     const driverSelectSearch = e.target.closest("[data-driver-select-search]");
     if (driverSelectSearch) {
       const selectBox = driverSelectSearch.closest(".driver-select-picker")?.querySelector("[data-driver-select]");
-      const query = String(driverSelectSearch.value || "").trim().toLowerCase();
-      Array.from(selectBox?.options || []).forEach((option, index) => {
-        if (!index) return;
-        option.hidden = Boolean(query && !String(option.textContent || "").toLowerCase().includes(query));
-      });
+      if (!selectBox || e.isComposing) return;
+      if (!originalDriverOptions.has(selectBox)) originalDriverOptions.set(selectBox, [...selectBox.options]);
+      const normalize = value => String(value || "").normalize("NFKC").trim().toLowerCase();
+      const query = normalize(driverSelectSearch.value), selected = selectBox.value;
+      selectBox.replaceChildren(...originalDriverOptions.get(selectBox).filter(option =>
+        !option.value || option.value === selected || normalize(option.textContent).includes(query)));
+      selectBox.value = selected;
       return;
     }
     const postalAddress = e.target.closest("[data-postal-address]");

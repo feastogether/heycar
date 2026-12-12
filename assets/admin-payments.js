@@ -59,7 +59,9 @@
   input.onkeydown=e=>{if(e.isComposing)return;if(e.key==='Escape'&&!list.hidden){e.preventDefault();e.stopPropagation();hide();}if(e.key==='ArrowDown'){e.preventDefault();if(list.hidden)paint();list.querySelector('button')?.focus();}if(e.key==='Enter'&&!list.hidden){e.preventDefault();list.querySelector('button')?.click();}};
   list.onmousedown=e=>{if(e.target.closest('button'))e.preventDefault();};
   list.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();hide();skipFocus=true;input.focus();}if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();(e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling)?.focus();}};
-  el.onmouseleave=hide;el.addEventListener('focusout',()=>setTimeout(()=>{if(!el.contains(document.activeElement))hide();},0));form.addEventListener('pointerdown',e=>{if(!el.contains(e.target))hide();});
+  el.onpointerleave=event=>{if(event.pointerType==='mouse'&&!list.contains(document.activeElement))hide();};
+  list.onpointerdown=event=>{if(event.target.closest('button'))event.preventDefault();};
+  el.addEventListener('focusout',event=>{if(event.relatedTarget&&!el.contains(event.relatedTarget))hide();});form.addEventListener('click',e=>{if(!el.contains(e.target))hide();},true);
   form.addEventListener('submit',e=>{if(!hidden.value){e.preventDefault();e.stopImmediatePropagation();error.textContent='請從搜尋結果選擇要通知的駕駛';input.focus();}},true);
  }
  window.HeycarPayments={mount,invalidate,form,bindForm};

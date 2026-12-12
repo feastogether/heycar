@@ -13,7 +13,15 @@
       const form=content.querySelector('form'),fields=form.elements;const tomorrow=new Date(directory.today+'T00:00:00Z');tomorrow.setUTCDate(tomorrow.getUTCDate()+1);fields.date.min=tomorrow.toISOString().slice(0,10);fields.date.value=fields.date.min;
       function invalidate(){preview=null;requestId=null;serial++;form.querySelector('[data-save]').disabled=true;form.querySelector('[data-preview]').replaceChildren();}
       form.oninput=invalidate;form.onchange=invalidate;
-      for(const [selector,name]of [['[data-driver-search]','driver'],['[data-vehicle-search]','vehicle']])form.querySelector(selector).addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();for(const opt of fields[name].options)opt.hidden=!!opt.value&&!opt.textContent.toLowerCase().includes(q);if(fields[name].selectedOptions[0]?.hidden)fields[name].value='';});
+      for(const [selector,name] of [['[data-driver-search]','driver'],['[data-vehicle-search]','vehicle']]){
+       const select=fields[name],options=[...select.options],normalize=value=>value.normalize('NFKC').trim().toLowerCase();
+       form.querySelector(selector).addEventListener('input',event=>{
+        if(event.isComposing)return;
+        const query=normalize(event.target.value),current=select.value;
+        select.replaceChildren(...options.filter(option=>!option.value||normalize(option.textContent).includes(query)));
+        select.value=[...select.options].some(option=>option.value===current)?current:'';
+       });
+      }
       const payload=()=>({driver_id:fields.driver.value,target_id:fields.vehicle.value,date:fields.date.value,mode:fields.mode.value,reason:fields.reason.value});
       form.onsubmit=async e=>{e.preventDefault();if(busy)return;const seq=++serial;busy=true;const b=form.querySelector('[data-preview-button]');b.disabled=true;error('');try{const p=(await api('preview_vehicle_change',payload())).data;if(seq!==serial)return;preview=p;requestId=crypto.randomUUID();form.querySelector('[data-preview]').innerHTML='<div class="vc-preview"><strong>'+esc(p.driver_name)+' → '+esc(p.plate_no)+'</strong><p>'+esc(p.effective_on)+' 生效'+(p.until_on?'，至 '+esc(p.until_on)+'（保留後續既有安排）':'')+'</p>'+p.affected.map(v=>'<p>'+esc(v.plate_no)+'：'+esc((v.drivers||[]).join('、')||'目前無駕駛')+'</p>').join('')+'<small>'+(p.mode==='share'?'換入車原司機繼續共用；此司機原用車於前一天結束。':'換入車原司機及此司機原用車，均於前一天結束。')+'</small></div>';form.querySelector('[data-save]').disabled=false;}catch(e){error(e.message);}finally{busy=false;b.disabled=false;}};
       form.querySelector('[data-save]').onclick=async()=>{if(busy||!preview)return;busy=true;const b=form.querySelector('[data-save]');b.disabled=true;b.textContent='正在儲存…';error('');try{await api('save_vehicle_change',{...payload(),versions:preview.affected.map(v=>({id:v.id,stamp:v.stamp})),request_id:requestId,confirmed:true});changed=true;await onSaved?.();await reload();}catch(e){error(e.message);b.disabled=false;b.textContent='確認安排';}finally{busy=false;}};
