@@ -137,3 +137,6 @@
  .o-stage .o-parking-label{padding:1px 3px;gap:2px}
  .o-stage .o-parking-label :is(strong,span){font-size:9px}
 }
+
+.o-stage .o-parking-label.is-stale{background:#3e3626e8;border-color:#bc9d69}
+.o-stage .o-parking-label.is-stale span{color:#ffdfa0}

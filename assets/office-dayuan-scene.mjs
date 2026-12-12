@@ -1,9 +1,9 @@
-export function createDayuanLounge({T,scene,box,rounded,cylinder,mat}){
+export function createDayuanLounge({T,scene,box,rounded,cylinder,mat,centerX}){
  const room=new T.Group();
- room.position.x=28;
+ room.position.x=centerX;
  scene.add(room);
  const concrete=mat('#aca69a'),walls=mat('#e6ded0'),frame=mat('#303a3b'),glass=mat('#a7c6c9',{transparent:true,opacity:.25,depthWrite:false});
- const wood=mat('#a27754'),brick=mat('#b38665'),seat=mat('#456967'),counter=mat('#2d3e3d');
+ const wood=mat('#a27754'),seat=mat('#456967'),counter=mat('#2d3e3d'),stone=mat('#e3d7c5'),steel=mat('#8e9798',{metalness:.45,roughness:.32});
  box(room,8.9,.16,11.3,0,-.08,0,concrete);
  box(room,8.6,.055,10.95,0,.01,0,walls);
  for(let z=-4.8;z<=4.8;z+=1.2)box(room,8.5,.007,.019,0,.039,z,concrete);
@@ -22,23 +22,52 @@ export function createDayuanLounge({T,scene,box,rounded,cylinder,mat}){
  }
  for(const y of [.07,2.42])box(room,.21,.075,10.98,front,y,0,frame);
  box(room,.22,.36,11.08,front,2.62,0,frame);
- // Reception counter and two waiting places, with the restaurant along the road-facing glass.
- rounded(room,1.15,.82,2.35,1.45,.44,door-.3,counter,.035);
- rounded(room,1.27,.095,2.48,1.45,.89,door-.3,wood,.035);
- box(room,.25,.33,.5,1.48,1.07,door-.72,frame);
- for(const z of [.66,2.02]){
-  rounded(room,.68,.12,.68,.43,.44,z,seat,.045);
-  rounded(room,.12,.45,.68,.12,.68,z,seat,.03);
-  for(const x of [.18,.67])for(const dz of [-.23,.23])cylinder(room,.034,.38,x,.21,z+dz,frame);
+ // A/B sit to the left of the reception counter C. Furniture spacing follows the plan.
+ function chair(x,z,angle,office=false){
+  const group=new T.Group();group.position.set(x,0,z);group.rotation.y=angle;room.add(group);
+  const w=office?.62:.47,h=office?.44:.39,d=office?.59:.46;
+  rounded(group,w,.11,d,0,h,0,seat,.045);
+  rounded(group,w,.32,.075,0,h+.2,d/2-.025,office?frame:seat,.025);
+  for(const x of [-w*.35,w*.35])for(const z of [-d*.34,d*.34])cylinder(group,.027,h-.055,x,(h-.055)/2,z,frame);
  }
- rounded(room,.85,.42,3.4,2.99,.25,3.59,brick,.045);
- rounded(room,.83,.64,3.4,3.36,.54,3.59,brick,.045);
- for(const z of [2.65,4.48]){
-  rounded(room,1.36,.08,1.03,2,.75,z,wood,.04);
-  cylinder(room,.055,.68,2,.38,z,frame);
+ const workstations=[-2.25,-.87];
+ for(const z of workstations)chair(-3.42,z,-Math.PI/2,true);
+ rounded(room,.99,.77,3.36,-2.4,.41,-1.5,counter,.035);
+ rounded(room,1.1,.085,3.49,-2.4,.84,-1.5,wood,.035);
+ for(const z of workstations){
+  box(room,.075,.25,.42,-2.4,1,z,frame);
+  box(room,.27,.021,.33,-2.69,.89,z,frame);
  }
+ // D is the long table at the north end. Four E tables line the glass on the right.
+ function diningTable(x,z,w,d){
+  rounded(room,w,.09,d,x,.75,z,wood,.035);
+  for(const dx of [-w*.36,w*.36])for(const dz of [-d*.35,d*.35])cylinder(room,.033,.69,x+dx,.37,z+dz,frame);
+ }
+ diningTable(1.5,-4.05,2.46,.91);
+ for(const x of [.88,2.11])for(const side of [-1,1])chair(x,-4.05+side*.76,side===1?0:Math.PI);
+ const diningRows=[.35,1.72,3.09,4.49];
+ for(const z of diningRows){
+  diningTable(2.38,z,1.22,.78);
+  chair(1.45,z,-Math.PI/2);
+  chair(3.31,z,Math.PI/2);
+ }
+ // F is the island; G contains the cabinets, sink and hob on the lower left.
+ rounded(room,1.06,.79,3.34,-.79,.42,3.46,counter,.035);
+ rounded(room,1.22,.09,3.47,-.79,.86,3.46,stone,.035);
+ rounded(room,1.15,.80,3.61,-3.44,.42,3.48,wood,.03);
+ rounded(room,1.24,.085,3.72,-3.44,.86,3.48,stone,.025);
+ box(room,.055,.72,3.62,-4.02,1.22,3.48,walls);
+ for(const z of [2.13,3.05,3.96,4.89]){
+  box(room,.035,.62,.86,-2.86,.46,z,wood);
+  box(room,.041,.032,.28,-2.83,.61,z,steel);
+ }
+ rounded(room,.67,.014,.66,-3.48,.91,2.28,steel,.008);
+ rounded(room,.52,.017,.52,-3.48,.925,2.28,counter,.012);
+ cylinder(room,.032,.18,-3.82,1.02,2.28,steel);
+ box(room,.65,.025,.80,-3.49,.92,4.44,frame);
+ for(const x of [-3.66,-3.34])for(const z of [4.25,4.61])cylinder(room,.103,.012,x,.94,z,steel);
  // Road and pale apron from the reference; open roof keeps the top-down interior visible.
  box(room,4.1,.09,13,15.75,-.072,0,frame);
  box(room,.055,.01,13,14.05,-.025,0,walls);
- return {group:room,info:{seats:2,windowWall:'right',automaticDoor:true,reception:true,restaurant:true}};
+ return {group:room,info:{seats:2,windowWall:'right',automaticDoor:true,reception:true,restaurant:true,diningTables:diningRows.length+1,island:true,kitchen:true,centerX}};
 }

@@ -1,7 +1,7 @@
 // Hua Xin uses the map's address pin; Dayuan is centered on the apron across from the supplied Street View point.
 export const officeParkingSites={
- huaxin:{lat:24.1622666,lng:120.6736303,radius:35},
- dayuan:{lat:25.062343,lng:121.207873,radius:25},
+ huaxin:{lat:24.1622666,lng:120.6736303,radius:500},
+ dayuan:{lat:25.062343,lng:121.207873,radius:500},
 };
 
 import {satelliteFixTimestamp} from './satellite-motion.mjs';
@@ -11,6 +11,9 @@ export function isOfficePublicVehicle(vehicle){
  return vehicle.status==='公務車'||String(vehicle.assigned_driver_names||'').split(/[\s、,，/／;；]+/).includes('公務車');
 }
 
+const LIVE_AGE=15*60_000;
+const LAST_KNOWN_AGE=72*60*60_000;
+
 const radians=value=>value*Math.PI/180;
 function distanceMeters(lat,lng,site){
  const dLat=radians(lat-site.lat),dLng=radians(lng-site.lng);
@@ -19,7 +22,7 @@ function distanceMeters(lat,lng,site){
 }
 
 export function officeVehiclePresence(gps,vehicles,now=Date.now()){
- const sites={huaxin:[],dayuan:[]},official={};
+ const sites={huaxin:[],dayuan:[]},official={},staleOfficial=[];
  const registry=new Map(vehicles.filter(v=>!['出售','報廢'].includes(v.status)&&v.lease_status!=='出售')
   .map(v=>[officePlateKey(v.plate_no),v]));
  const seen=new Set();
@@ -33,13 +36,18 @@ export function officeVehiclePresence(gps,vehicles,now=Date.now()){
   const age=now-satelliteFixTimestamp(update.gps_time);
   const speed=Number.parseFloat(String(update.speed??''));
   if(!update.has_position||!Number.isFinite(update.lat)||!Number.isFinite(update.lng)||
-     !(age>=-60_000&&age<=15*60_000)||!(speed>=0&&speed<=2)||/離線|offline/i.test(update.status||''))continue;
+     !(age>=-60_000&&age<=LAST_KNOWN_AGE)||!(speed>=0&&speed<=2)||/離線|offline/i.test(update.status||''))continue;
   const site=Object.keys(sites).find(key=>distanceMeters(update.lat,update.lng,officeParkingSites[key])<=officeParkingSites[key].radius);
   if(!site)continue;
-  if(publicVehicle){official[vehicle.id]=site;continue;}
+  const stale=age>LIVE_AGE;
+  if(publicVehicle){
+   official[vehicle.id]=site;
+   if(stale)staleOfficial.push(vehicle.id);
+   continue;
+  }
   const satelliteName=String(update.driver||'').trim();
   const driver=/^(?:[-—]+|未指定|未設定|無|N\/?A)$/i.test(satelliteName)?'':satelliteName;
-  sites[site].push({id:vehicle.id,brand:vehicle.brand,model:vehicle.model,driver:driver||vehicle.assigned_driver_names||'未指定駕駛'});
+  sites[site].push({id:vehicle.id,brand:vehicle.brand,model:vehicle.model,driver:driver||vehicle.assigned_driver_names||'未指定駕駛',...(stale?{stale:true}:{})});
  }
- return {sites,official};
+ return {sites,official,staleOfficial};
 }

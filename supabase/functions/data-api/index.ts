@@ -714,7 +714,7 @@ async function fetchEupVehicleSnapshot(options: { carUnicode?: string } = {}) {
       car_unicode: carUnicode,
       fleet_name: eupFirstText(car, ["Team_Name", "TeamName", "Group_Name", "GroupName", "Car_GroupName", "Car_TeamName"]) || eupFirstText(status, ["Team_Name", "TeamName", "Group_Name", "GroupName"]),
       status: eupFirstText(status, ["Status", "status", "Car_Status", "CarStatus"]),
-      speed: eupFirstText(status, ["Log_Speed", "Speed", "speed", "Car_Speed", "CarSpeed"]),
+      speed: eupNumber(status, ["Log_Speed", "Speed", "speed", "Car_Speed", "CarSpeed"]),
       address: eupFirstText(status, ["Address", "address", "Position", "position", "Addr", "addr"]),
       gps_time: eupFirstText(status, ["Log_DTime", "GPSTime", "gpsTime", "Update_Time", "updateTime", "RecvTime", "recvTime"]),
       lat,

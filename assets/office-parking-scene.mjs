@@ -80,9 +80,10 @@ export function createParking(scene,{vehicles=[],feature,removeFeature,request,s
    const key=v.regular?'parking:'+site+':'+v.id:'parking:'+v.id;
    const hit=block(group,4.5,.025,2.5,-9.25,.022,0,pavement);
    const model=(!current||v.observed)?car(group,v,i):null;
-   const status=v.regular?'':current?'借用中':pending?'待確認':v.loans?.length?'已有預約':'可租借';
+   const loanStatus=v.regular?'':current?'借用中':pending?'待確認':v.loans?.length?'已有預約':'可租借';
+   const status=[loanStatus,v.stale?'定位待更新':''].filter(Boolean).join(' · ');
    const label=v.regular?v.driver:v.plate_no;
-   feature(key,hit,[origin-9.55,.16,z],status?label+' · '+status:label,{plate:label,status,interactive:!v.regular});
+   feature(key,hit,[origin-9.55,.16,z],status?label+' · '+status:label,{plate:label,status,interactive:!v.regular,stale:!!v.stale});
    keys.push(key);rows.push({slot:i+1,vehicle_id:v.id,plate_no:v.plate_no,parked:!!model,borrower:current?.name||'',reserved:!!v.loans?.length,model});
    block(group,.36,.03,1.62,-6.55,.033,0,line,.009);
   }
