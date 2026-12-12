@@ -1,9 +1,9 @@
-import {createDayuanLounge} from './office-dayuan-scene.mjs?v=20261212-dayuan7';
-import {createOfficeHighway} from './office-highway.mjs?v=20261212-dayuan7';
+import {createDayuanLounge} from './office-dayuan-scene.mjs?v=20261213-stacker1';
+import {createOfficeHighway} from './office-highway.mjs?v=20261213-stacker1';
 import * as T from './vendor/office-three.mjs';
 import {OrbitControls} from './vendor/office-three.mjs';
-import {createDeskAccessories} from './office-desk-model.mjs?v=20261212-dayuan7';
-import {createParking,parkingWestEdge} from './office-parking-scene.mjs?v=20261212-dayuan7';
+import {createDeskAccessories} from './office-desk-model.mjs?v=20261213-stacker1';
+import {createParking,parkingWestEdge} from './office-parking-scene.mjs?v=20261213-stacker1';
 
 export function officeClockParts(now=new Date()){
  return {time:new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now),date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(now).replaceAll('-','/')};
@@ -95,6 +95,15 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
    const plate=document.createElement('strong'),status=document.createElement('span');
    plate.textContent=parkingDetails.plate;
    status.textContent=parkingDetails.status;
+   if(parkingDetails.level){
+    const level=document.createElement('i');
+    level.className='o-parking-level';
+    level.textContent=parkingDetails.code;
+    level.dataset.level=parkingDetails.level;
+    level.setAttribute('aria-hidden','true');
+    label.append(level);
+    label.title=title;
+   }
    label.append(plate);
    if(parkingDetails.status)label.append(status);
    if(parkingDetails.stale){
@@ -321,7 +330,7 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
   sightRay.set(camera.position,sightDirection.normalize());
   return !sightRay.intersectObjects(sightBlockers,false).some(hit=>objectVisible(hit.object));
  }
- const parkingLot=createParking(scene,{vehicles:parking,feature,removeFeature,request});
+ const parkingLot=createParking(scene,{vehicles:parking,feature,removeFeature,request,host});
  const dayuanParking=createParking(scene,{feature,removeFeature,request,site:'dayuan',origin:dayuanX+18.3,host});
  dayuan.group.visible=false;dayuanParking.setVisible(false);
 
@@ -351,16 +360,19 @@ export function createScene(host,{seats,people=[],announcements=[],calendar=[],p
    const group=groups.get(seat.id);
    pos=group.localToWorld(new T.Vector3(0,1.48,1.1));target=group.localToWorld(new T.Vector3(0,1,-2));
   }else if(mode==='parking'){
-   const depth=Math.max(12.8,parkingLot.info().length*2.8+.8);
-   target=new T.Vector3(-12.2,.3,0);
+   const depth=12.8;
+   const stacked=parkingLot.info().some(row=>row.level===2);
+   target=new T.Vector3(-12.2,stacked?1.28:.3,0);
    const distance=Math.max(depth*1.35,depth/(.68*aspect));
-   pos=new T.Vector3(-12.2+distance*.5,distance,aspect<.85?distance*.46:distance*.23);
+   pos=stacked?new T.Vector3(-12.2+distance*.88,distance*.54,distance*.40):new T.Vector3(-12.2+distance*.5,distance,aspect<.85?distance*.46:distance*.23);
   }else if(mode==='huaxin'){
    target=new T.Vector3(0,.3,0);pos=new T.Vector3(2,Math.max(20,19/aspect),9);
   }else if(mode==='dayuan'){
-   const depth=Math.max(12.8,dayuanParking.info().length*2.8+.8);
+   const depth=12.8;
    const distance=Math.max(25,depth*1.35,24/aspect,depth/(.85*aspect));
-   target=new T.Vector3(dayuanX+5,.25,0);pos=new T.Vector3(dayuanX+5+distance*.12,distance,distance*.20);
+   const stacked=dayuanParking.info().some(row=>row.level===2);
+   target=new T.Vector3(dayuanX+5,stacked?1.04:.25,0);
+   pos=stacked?new T.Vector3(dayuanX+5+distance*.40,distance*.76,distance*.39):new T.Vector3(dayuanX+5+distance*.12,distance,distance*.20);
   }else if(mode==='fuzhong'){
    target=new T.Vector3(fuzhongX(11),.3,0);pos=new T.Vector3(fuzhongX(11),Math.max(11,10.5/aspect),4);
   }else if(mode==='plan'){

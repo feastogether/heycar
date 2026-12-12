@@ -1,5 +1,5 @@
 import * as T from './vendor/office-three.mjs';
-import {drawParkingVehicle} from './office-vehicle-models.mjs?v=20261212-dayuan7';
+import {drawParkingVehicle} from './office-vehicle-models.mjs?v=20261213-stacker1';
 
 const parkingX=-3,vergeX=-12.7,vergeWidth=.55;
 export const parkingWestEdge=parkingX+vergeX-vergeWidth/2;
@@ -7,14 +7,15 @@ export const parkingWestEdge=parkingX+vergeX-vergeWidth/2;
 // All geometry and textures are local. Vehicle occupancy comes from the loan service.
 export function createParking(scene,{vehicles=[],feature,removeFeature,request,site="huaxin",origin=parkingX,host}){
  const root=new T.Group();root.position.x=origin;scene.add(root);let resources=[],keys=[],rows=[],plateMeshes=[];
- const pageSize=4;
- let page=0;
+ const baysPerFloor=4,deckY=1.98;
+ let page=0,mechanical=false,pages=1;
  const pager=host?document.createElement('nav'):null;
  const previous=document.createElement('button'),nextPage=document.createElement('button'),countLabel=document.createElement('span');
  if(pager){
   pager.hidden=true;
   pager.className='o-parking-pager';
-  pager.setAttribute('aria-label','大園停車車輛');
+  pager.dataset.parkingSite=site;
+  pager.setAttribute('aria-label',site==='dayuan'?'大園停車車輛':'華信停車車輛');
   countLabel.setAttribute('aria-live','polite');
   for(const [button,direction,text,label] of [[previous,-1,'‹','上一頁停車車輛'],[nextPage,1,'›','下一頁停車車輛']]){
    button.type='button';
@@ -42,20 +43,24 @@ export function createParking(scene,{vehicles=[],feature,removeFeature,request,s
   vehicles=[...next].sort((a,b)=>Number(!!a.regular)-Number(!!b.regular)||Number(!!a.stale)-Number(!!b.stale)||String(a.plate_no||a.driver).localeCompare(String(b.plate_no||b.driver))||a.id.localeCompare(b.id));
   draw();
  }
+ const currentLoan=v=>(v.loans||[]).find(l=>l.status==='approved'&&!l.actual_return_at&&new Date(l.borrow_at)<=new Date());
  function draw(){
   clear();rows=[];
-  const pages=Math.max(1,Math.ceil(vehicles.length/pageSize));
+  mechanical=vehicles.filter(v=>!currentLoan(v)||v.observed).length>baysPerFloor;
+  const capacity=mechanical?baysPerFloor*2:baysPerFloor;
+  pages=Math.max(1,Math.ceil(vehicles.length/capacity));
   page=Math.max(0,Math.min(page,pages-1));
-  const shown=pager?vehicles.slice(page*pageSize,(page+1)*pageSize):vehicles;
+  const shown=vehicles.slice(page*capacity,(page+1)*capacity);
   if(pager){
-   const text=vehicles.length+' 台 · '+(page+1)+'/'+pages;
+   const text=(site==='dayuan'?'大園':'華信')+' '+vehicles.length+' 台'+(pages>1?' · '+(page+1)+'/'+pages:'');
    if(countLabel.textContent!==text)countLabel.textContent=text;
+   previous.hidden=nextPage.hidden=pages===1;
    previous.disabled=page===0;
    nextPage.disabled=page+1>=pages;
-   pager.hidden=!root.visible||pages===1;
+   pager.hidden=!root.visible||!mechanical&&pages===1;
   }
-  const count=Math.max(4,shown.length),depth=Math.max(12.8,count*2.8+.8);
-  const pavement=material(site==='dayuan'?'#bfb5a4':'#687774'),line=material(site==='dayuan'?'#deb55c':'#eee8cc'),curb=material('#c5c6ae'),green=material('#71876a');
+  const depth=12.8;
+  const pavement=material(site==='dayuan'?'#bfb5a4':'#687774'),line=material('#eee8cc'),curb=material('#c5c6ae'),green=material('#71876a');
   block(root,6.2,.18,depth,-9.25,-.11,0,pavement);
   block(root,.25,.2,depth,-12.25,.02,0,curb);
   if(site==='huaxin'){
@@ -67,28 +72,60 @@ export function createParking(scene,{vehicles=[],feature,removeFeature,request,s
     }
    }
   }
-  for(let i=0;i<=count;i++)block(root,4.8,.012,.045,-9.25,.005,(i-count/2)*2.8,line,.003);
-  for(let i=0;i<count;i++){
-   const z=(i-(count-1)/2)*2.8,v=shown[i],group=new T.Group();
-   group.position.z=z;root.add(group);block(group,.14,.12,1.2,-11.25,.065,0,curb);
-   if(!v){
-    const number=block(group,.75,.015,.45,-7.2,.012,0,texture(String(i+1).padStart(2,'0'),'#687774','#eee8cc'),.004);number.rotation.y=Math.PI/2;
-    rows.push({slot:i+1,vehicle_id:null,parked:false});continue;
+  const colorSteel=material('#384248',{metalness:.48,roughness:.4}),silver=material('#a5b0b2',{metalness:.62}),platform=material('#657075',{metalness:.46}),yellow=material('#e5aa36');
+  for(let i=0;i<=baysPerFloor;i++){
+   const z=(i-baysPerFloor/2)*2.8;
+   block(root,4.8,.012,.045,-9.25,.005,z,line,.003);
+   if(mechanical){
+    for(const x of [-11.83,-7.30]){
+     block(root,.135,3.82,.135,x,1.9,z,colorSteel,.014);
+     block(root,.35,.06,.35,x,.034,z,silver);
+     block(root,.22,.075,.22,x,3.82,z,silver);
+    }
+    block(root,4.65,.15,.14,-9.57,3.75,z,colorSteel);
+    if(i<baysPerFloor){
+     block(root,.095,1.8,.12,-11.50,.93,z+.23,yellow);
+     block(root,.18,.77,.18,-11.50,.42,z+.23,colorSteel);
+    }
    }
-   const current=(v.loans||[]).find(l=>l.status==='approved'&&!l.actual_return_at&&new Date(l.borrow_at)<=new Date());
+  }
+  if(mechanical)block(root,.14,.13,11.4,-11.85,3.77,0,colorSteel);
+  for(let i=0;i<capacity;i++){
+   const level=i<baysPerFloor?1:2,slot=i%baysPerFloor;
+   const z=(slot-(baysPerFloor-1)/2)*2.8,v=shown[i],group=new T.Group();
+   group.position.set(level===2?-.45:0,level===2?deckY:0,z);
+   root.add(group);
+   if(level===2){
+    block(group,4.56,.165,2.45,-9.24,-.082,0,platform,.018);
+    for(const side of [-1,1]){
+     block(group,4.45,.055,.09,-9.25,.03,side*1.16,yellow,.01);
+     block(group,4.12,.012,.39,-9.3,.015,side*.61,colorSteel,.005);
+    }
+    block(group,4.65,.17,.09,-9.23,-.06,1.20,silver,.01);
+    block(group,.095,.072,2.44,-6.93,.055,0,yellow,.008);
+   }
+   block(group,.14,.12,1.2,-11.25,.065,0,mechanical?yellow:curb);
+   const code=level+'F-'+(slot+1);
+   if(!v){
+    const label=mechanical?code:String(slot+1).padStart(2,'0');
+    const number=block(group,.90,.018,.44,-7.25,.026,0,texture(label,'#454e54','#fff7d8'),.005);number.rotation.y=Math.PI/2;
+    rows.push({slot:i+1,code,level,vehicle_id:null,parked:false});continue;
+   }
+   const current=currentLoan(v);
    const pending=(v.loans||[]).find(l=>l.status==='return_pending');
    const key=v.regular?'parking:'+site+':'+v.id:'parking:'+v.id;
-   const hit=block(group,4.5,.025,2.5,-9.25,.022,0,pavement);
+   const hit=block(group,4.50,.025,2.28,-9.25,.024,0,level===2?platform:pavement);
    const model=(!current||v.observed)?car(group,v,i):null;
    const loanStatus=v.regular?'':current?'借用中':pending?'待確認':v.loans?.length?'已有預約':'可租借';
    const label=v.regular?v.driver:v.plate_no;
-   const title=[label,loanStatus,v.stale?'定位待更新':''].filter(Boolean).join(' · ');
-   feature(key,hit,[origin-9.55,.16,z],title,{plate:label,status:loanStatus,interactive:!v.regular,stale:!!v.stale});
-   keys.push(key);rows.push({slot:i+1,vehicle_id:v.id,plate_no:v.plate_no,parked:!!model,borrower:current?.name||'',reserved:!!v.loans?.length,model});
-   block(group,.36,.03,1.62,-6.55,.033,0,line,.009);
+   const title=[mechanical?code:'',label,v.model,loanStatus,v.stale?'定位待更新':''].filter(Boolean).join(' · ');
+   const anchor=mechanical?(level===1?-6.75:-7.35):-9.55;
+   feature(key,hit,[origin+anchor,level===1?.16:deckY+.16,z],title,{plate:label,status:loanStatus,interactive:!v.regular,stale:!!v.stale,level:mechanical?level:null,code});
+   keys.push(key);rows.push({slot:i+1,code,level,vehicle_id:v.id,plate_no:v.plate_no,parked:!!model,borrower:current?.name||'',reserved:!!v.loans?.length,model});
+   if(level===1)block(group,.36,.03,1.62,-6.55,.033,0,mechanical?yellow:line,.009);
   }
   resizePlates();
  }
  update(vehicles);
- return {setVisible:value=>{root.visible=value;if(pager)pager.hidden=!value||vehicles.length<=pageSize;},update,info:()=>rows,dispose(){mobile.removeEventListener('change',resizePlates);clear();pager?.remove();root.removeFromParent();}};
+ return {setVisible:value=>{root.visible=value;if(pager)pager.hidden=!value||!mechanical&&pages===1;},update,info:()=>rows,dispose(){mobile.removeEventListener('change',resizePlates);clear();pager?.remove();root.removeFromParent();}};
 }

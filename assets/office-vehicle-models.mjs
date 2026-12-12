@@ -1,15 +1,29 @@
 const profiles = [
  // Dimensions in metres, with representative wheelbases and cabin proportions.
- {id:'staria',match:/staria|star[ -]?ia|星艦/i,size:[5.25,2,1.99,3.27],cabin:[-.47,-.39,.22,.44],belt:.98,glass:.95,front:'lightbar',tail:'pillar'},
+ {id:'staria',match:/staria|star[ -]?ia|星艦/i,size:[5.253,1.997,2,3.273],cabin:[-.47,-.39,.22,.44],belt:.98,glass:.95,front:'lightbar',tail:'pillar'},
  {id:'compact-suv',match:/corolla\s*cross|cross|卡羅拉|\bcc\b/i,size:[4.46,1.83,1.62,2.64],cabin:[-.43,-.29,.14,.30],belt:.95,glass:.88,front:'cross',tail:'wide',cladding:true},
  {id:'granvia',match:/granvia|gravina|格蘭維亞/i,size:[5.30,1.97,1.99,3.21],cabin:[-.47,-.44,.19,.36],belt:1.07,glass:.96,front:'horizontal',tail:'pillar'},
  {id:'lm',match:/\blm(?:\s*\d|\b)|埃爾法|alphard/i,size:[5.13,1.89,1.95,3],cabin:[-.46,-.37,.20,.38],belt:1.02,glass:.94,front:'spindle',tail:'bar'},
- {id:'carnival',match:/carnival|carnval|嘉華/i,size:[5.15,2,1.78,3.09],cabin:[-.46,-.37,.15,.31],belt:1.00,glass:.94,front:'vertical',tail:'bar'},
+ {id:'carnival',match:/carnival|carnval|嘉華/i,size:[5.155,1.995,1.775,3.09],cabin:[-.46,-.37,.15,.31],belt:1.00,glass:.94,front:'vertical',tail:'bar'},
  {id:'vito',match:/vito|\bv[ -]?class\b|\bv(?:220|250|300)\b/i,size:[5.14,1.93,1.91,3.2],cabin:[-.47,-.41,.18,.35],belt:1.03,glass:.92,front:'mercedes',tail:'pillar'},
  {id:'caravelle',match:/caravelle|transporter|multivan|\bt6(?:\.1)?\b/i,size:[5.30,1.90,1.99,3.40],cabin:[-.48,-.43,.19,.36],belt:1.10,glass:.97,front:'horizontal',tail:'pillar'},
  {id:'ghost',match:/\bghost\b|古思特/i,size:[5.55,1.98,1.57,3.30],cabin:[-.32,-.22,.12,.27],belt:1.02,glass:.92,front:'pantheon',tail:'wide'},
- {id:'flying-spur',match:/flying\s*spur|\bfly\b|飛馳/i,size:[5.32,1.99,1.49,3.19],cabin:[-.32,-.21,.12,.28],belt:.91,glass:.87,front:'round',tail:'wide'},
+ {id:'flying-spur',match:/flying\s*(?:spur|super)|\bfly\b|飛馳/i,size:[5.32,1.99,1.49,3.19],cabin:[-.32,-.21,.12,.28],belt:.91,glass:.87,front:'round',tail:'wide'},
  {id:'es',match:/\bes\s*(?:\d|\b)/i,size:[4.98,1.87,1.45,2.87],cabin:[-.33,-.20,.12,.27],belt:.88,glass:.89,front:'spindle',tail:'wide'},
+ {id:'sienna',match:/sienna|塞納|賽那/i,size:[5.17,1.995,1.77,3.06],cabin:[-.45,-.36,.12,.30],belt:.94,glass:.91,front:'sienna',tail:'wide',roofGlass:true},
+ {id:'n7',match:/\bn[7⁷]\b/i,size:[4.695,1.895,1.625,2.92],cabin:[-.43,-.30,.14,.30],belt:.91,glass:.92,front:'electric',tail:'bar',roofGlass:true},
+ {id:'s90',match:/\bs90\b/i,size:[5.09,1.89,1.45,3.06],cabin:[-.32,-.22,.13,.28],belt:.91,glass:.9,front:'horizontal',tail:'wide'},
+ {id:'rav4',match:/\brav[ -]?4\b/i,size:[4.60,1.855,1.685,2.69],cabin:[-.45,-.37,.12,.28],belt:.97,glass:.88,front:'cross',tail:'wide',cladding:true},
+ {id:'q5',match:/\bq5\b/i,size:[4.68,1.89,1.66,2.82],cabin:[-.43,-.33,.11,.29],belt:.95,glass:.90,front:'pantheon',tail:'wide',roofGlass:true},
+ {id:'sprinter',match:/sprinter/i,size:[5.93,2.02,2.62,3.67],cabin:[-.48,-.45,.17,.34],belt:1.12,glass:.96,front:'mercedes',tail:'pillar'},
+ {id:'crown',match:/\bcrown\b/i,size:[4.98,1.84,1.54,2.85],cabin:[-.37,-.25,.11,.28],belt:.94,glass:.90,front:'sienna',tail:'bar',roofGlass:true},
+ {id:'glc',match:/\bglc/i,size:[4.72,1.89,1.64,2.89],cabin:[-.42,-.32,.12,.29],belt:.95,glass:.90,front:'mercedes',tail:'wide',roofGlass:true},
+ {id:'ux',match:/\bux\d*|ux300h/i,size:[4.50,1.84,1.54,2.64],cabin:[-.44,-.32,.12,.29],belt:.91,glass:.89,front:'spindle',tail:'bar',cladding:true},
+ {id:'cx3',match:/\bcx[ -]?3\b/i,size:[4.28,1.77,1.535,2.57],cabin:[-.43,-.31,.11,.29],belt:.91,glass:.88,front:'horizontal',tail:'wide',cladding:true},
+ {id:'vios',match:/vios/i,size:[4.43,1.73,1.475,2.55],cabin:[-.34,-.20,.13,.29],belt:.87,glass:.88,front:'sienna',tail:'wide'},
+ {id:'compact',match:/\b120m\b|\b120i\b/i,size:[4.36,1.80,1.46,2.67],cabin:[-.45,-.32,.12,.28],belt:.88,glass:.90,front:'dual',tail:'wide'},
+ {id:'c180',match:/\bc[ -]?180\b/i,size:[4.75,1.82,1.44,2.86],cabin:[-.32,-.20,.13,.29],belt:.87,glass:.89,front:'mercedes',tail:'wide'},
+ {id:'mg5',match:/\bm?g[ -]?5\b/i,size:[4.675,1.842,1.473,2.68],cabin:[-.36,-.21,.12,.29],belt:.88,glass:.88,front:'sienna',tail:'wide'},
  {id:'van',match:/hiace|sienna|商務車|廂型|\bvan\b/i,size:[5.08,1.92,1.91,3.03],cabin:[-.46,-.38,.19,.35],belt:1.02,glass:.94,front:'horizontal',tail:'pillar'},
 ];
 const sedan={id:'car',size:[4.62,1.8,1.46,2.7],cabin:[-.35,-.22,.13,.29],belt:.88,glass:.88,front:'cross',tail:'wide'};
@@ -24,9 +38,11 @@ export function drawParkingVehicle({T,group,vehicle,index,material,block,resourc
  const [length,width,height,wheelbase]=profile.size;
  const [rearBase,rearTop,frontTop,frontBase]=profile.cabin.map(value=>value*length);
  const end=length/2,halfWidth=width/2,belt=profile.belt;
- group.scale.setScalar(.73);
+ group.scale.setScalar(length>5.6?.67:.73);
  const palette=['#e2e4e6','#273947','#85929b','#d8d3c7'];
- const paint=material(palette[index%palette.length],{metalness:.32,roughness:.28});
+ const finishKey=String(vehicle.id||vehicle.plate_no||index);
+ const paintIndex=[...finishKey].reduce((sum,char)=>(sum*31+char.charCodeAt(0))>>>0,0)%palette.length;
+ const paint=material(palette[paintIndex],{metalness:.36,roughness:.26});
  const rubber=material('#202627'),trim=material('#333e44'),chrome=material('#bbc4c7',{metalness:.57,roughness:.24});
  const glass=material('#263e4e',{metalness:.27,roughness:.20,side:T.DoubleSide});
  const head=material('#f7f5dd',{emissive:'#eae2bf',emissiveIntensity:.2}),tail=material('#b12e3c',{emissive:'#b12931',emissiveIntensity:.10});
@@ -58,12 +74,17 @@ export function drawParkingVehicle({T,group,vehicle,index,material,block,resourc
   const bevel=Math.min(.13,(top-bottom)*.3);
   return [[-.83*w,bottom,z],[.83*w,bottom,z],[w,bottom+bevel,z],[w,top-bevel,z],[.84*w,top,z],[-.84*w,top,z],[-w,top-bevel,z],[-w,bottom+bevel,z]];
  }
+ const van=height>1.72;
  loft([
-  bodyRing(-end,halfWidth*.87,belt-.08,.40),
-  bodyRing(-end+.19,halfWidth,belt,.32),
-  bodyRing(end-.30,halfWidth,belt,.32),
-  bodyRing(end,halfWidth*.87,belt-.09,.40)
+  bodyRing(-end,halfWidth*.89,belt-(van?.05:.13),.40),
+  bodyRing(-end+.19,halfWidth*.98,belt-.025,.32),
+  bodyRing(rearBase+.09,halfWidth,belt,.32),
+  bodyRing(frontBase-.05,halfWidth*.97,belt,.32),
+  bodyRing(end-.26,halfWidth*.96,belt-(van?.075:.11),.32),
+  bodyRing(end,halfWidth*.84,belt-(van?.12:.17),.40)
  ],paint);
+ block(group,width*.81,.10,.12,0,.40,end-.006,trim,.028);
+ block(group,width*.77,.09,.12,0,.42,-end+.02,trim,.026);
 
  function cabinRing(z,w,y,upperZ,upperWidth,upperY){
   return [[-w,y,z],[w,y,z],[upperWidth,upperY,upperZ],[-upperWidth,upperY,upperZ]];
@@ -81,11 +102,20 @@ export function drawParkingVehicle({T,group,vehicle,index,material,block,resourc
   bodyRing(frontTop+.02,upperWidth,roofHeight+.005,roofHeight-.16)
  ],paint);
 
+ if(profile.roofGlass){
+  block(group,upperWidth*1.63,.018,(frontTop-rearTop)*.52,0,height-.008,(frontTop+rearTop)*.5,glass,.008);
+ }
+ const shutline=material('#526367',{roughness:.56});
  const gap=(frontBase-rearBase)*.34;
  for(const side of [-1,1]){
   const pillar=block(group,.082,(roofHeight-belt)*.93,.045,side*(upperWidth+cabinWidth)/2,(belt+roofHeight)/2,frontBase-gap,.035,trim,.01);
   pillar.rotation.z=side*.20;
   block(group,.22,.10,.15,side*(halfWidth+.03),belt+.04,frontBase+.01,paint,.045);
+  block(group,.024,.066,.104,side*(halfWidth+.143),belt+.044,frontBase-.005,glass,.015);
+  const doorLine=frontBase-gap*.79;
+  block(group,.014,.31,.022,side*halfWidth,belt-.275,doorLine,shutline,.005);
+  block(group,.035,.035,.18,side*(halfWidth+.01),belt-.15,doorLine+.13,chrome,.012);
+  if(van)block(group,.028,.026,(frontBase-rearBase)*.51,side*halfWidth,belt-.21,rearBase+(frontBase-rearBase)*.32,shutline,.008);
   for(const z of [-wheelbase/2,wheelbase/2]){
    for(const [radius,w,finish,position] of [[.36,.21,rubber,halfWidth-.08],[.226,.035,chrome,halfWidth+.034],[.10,.038,trim,halfWidth+.054]]){
     const geometry=new T.CylinderGeometry(radius,radius,w,14);
@@ -105,7 +135,11 @@ export function drawParkingVehicle({T,group,vehicle,index,material,block,resourc
 
  const bumper=end+.015;
  const frontPart=(w,h,x,y,finish,r=.023)=>block(group,w,h,.037,x,y,bumper,finish,r);
- if(profile.front==='lightbar'){
+ if(profile.front==='electric'){
+  frontPart(width*.83,.041,0,belt-.165,head);
+  for(const x of [-width*.34,width*.34])frontPart(.19,.08,x,belt-.22,head);
+  frontPart(width*.66,.15,0,.47,trim,.036);
+ }else if(profile.front==='lightbar'){
   frontPart(width*.84,.050,0,belt-.14,head);
   frontPart(width*.67,.34,0,belt-.38,trim,.045);
   for(const x of [-width*.34,width*.34])frontPart(.17,.25,x,belt-.36,head);
@@ -124,12 +158,18 @@ export function drawParkingVehicle({T,group,vehicle,index,material,block,resourc
    };
    grilleShape(grillWidth,0,bumper+.01,chrome);
    grilleShape(grillWidth-.07,.024,bumper+.016,trim);
+  }else if(profile.front==='dual'){
+   for(const x of [-.17,.17]){
+    frontPart(.30,.21,x,grillY,chrome,.055);
+    const core=frontPart(.245,.158,x,grillY,trim,.040);
+    core.position.z+=.014;
+   }
   }else{
    const grill=frontPart(grillWidth,grillHeight,0,grillY,chrome,.035);
    grill.position.z-=.012;
    frontPart(grillWidth-.07,grillHeight-.055,0,grillY,trim,.025);
   }
-  if(['horizontal','mercedes','pantheon'].includes(profile.front)){
+  if(['horizontal','mercedes','pantheon','sienna'].includes(profile.front)){
    const vertical=profile.front==='pantheon';
    for(const offset of [-.31,-.155,0,.155,.31]){
     const slat=frontPart(vertical?.021:grillWidth-.09,vertical?grillHeight-.077:.018,

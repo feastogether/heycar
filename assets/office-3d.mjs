@@ -1,4 +1,4 @@
-import {deskDay,openDeskDrawer,plantHealth,fishHealth} from './office-desk.mjs?v=20261212-dayuan7';
+import {deskDay,openDeskDrawer,plantHealth,fishHealth} from './office-desk.mjs?v=20261213-stacker1';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const availabilityLabels={available:'可聯絡',busy:'忙碌',away:'暫離'};
@@ -46,7 +46,7 @@ export function validateLayout(value,people){
 }
 let sceneModule;
 export function prepareScene(){
- return sceneModule??=import('./office-3d-scene.mjs?v=20261212-dayuan7').catch(error=>{sceneModule=null;throw error;});
+ return sceneModule??=import('./office-3d-scene.mjs?v=20261213-stacker1').catch(error=>{sceneModule=null;throw error;});
 }
 export async function mount(root,options={}){
  const identity=String(options.identity||'standalone');
