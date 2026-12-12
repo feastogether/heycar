@@ -1,4 +1,4 @@
-import {deskDay,openDeskDrawer,plantHealth,fishHealth} from './office-desk.mjs?v=20261212-dayuan6';
+import {deskDay,openDeskDrawer,plantHealth,fishHealth} from './office-desk.mjs?v=20261212-spaceperf1';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const availabilityLabels={available:'可聯絡',busy:'忙碌',away:'暫離'};
@@ -43,6 +43,10 @@ export function validateLayout(value,people){
   incoming.set(seat.id,seat);
  }
  return base.map(original=>{const s=incoming.get(original.id);if(!s&&value.version<(firstZoneVersion[original.zone]??1))return original;if(!s)throw Error('座位編號不完整。');for(const key of ['x','z','angle'])if(typeof s[key]!=='number'||!Number.isFinite(s[key]))throw Error('座位位置不正確。');let x=s.x,z=s.z,angle=s.angle;if(value.version<3){if(original.zone==='D'&&Math.abs(x-2.2)<.001)x=1.55;if(original.zone==='E'&&Math.abs(x-5.13)<.001)x=4.65;if(original.zone==='E'&&angle===0)angle=90;}if(value.version<4&&original.zone==='E'&&Math.abs(z-(original.id==='E1'?-3.12:3.12))<.001&&angle===90){z=original.id==='E1'?-1.55:1.55;angle=original.id==='E1'?0:180;}const bounds=seatBounds(original);if(x<bounds.minX||x>bounds.maxX||z<bounds.minZ||z>bounds.maxZ||s.angle< -180||s.angle>180)throw Error('座位位置超出辦公區。');const person=personMap.get(s.person_id);if(s.person_id&&!person)throw Error('配置含不在目前員工清單的人員，請重新指定。');if(person&&assigned.has(person.id))throw Error('同一位員工不能占用兩個座位。');if(person)assigned.add(person.id);return {...original,x,z,angle,person_id:person?.id||'',name:person?.name||(s.id==='A5'&&s.name==='Andy（位置參考）'?'Andy（位置參考）':'')};});
+}
+let sceneModule;
+export function prepareScene(){
+ return sceneModule??=import('./office-3d-scene.mjs?v=20261212-spaceperf1').catch(error=>{sceneModule=null;throw error;});
 }
 export async function mount(root,options={}){
  const identity=String(options.identity||'standalone');
@@ -292,6 +296,6 @@ export async function mount(root,options={}){
  const deskTimer=setInterval(checkDeskDay,60000);
  document.addEventListener('visibilitychange',checkDeskDay,{signal:abort.signal});
  syncNames();list();renderDetail();refreshDesk();observer=new MutationObserver(()=>{if(!root.isConnected)dispose();});observer.observe(document.body,{childList:true,subtree:true});
- try{const {createScene}=await import('./office-3d-scene.mjs?v=20261212-dayuan6');if(dead)return{dispose};scene=createScene(stage,{seats,people,showHighway:!!options.onLoadRoad,announcements:options.announcements||[],calendar:options.calendar||[],lampIsOn,onLampChange:rememberLamp,onFeature:openFeature,onDesk:openDesk,onPerson:id=>{const personId=seats.find(seat=>seat.id===id)?.person_id;if(personId)openFeature('person',personId);},onSeat:id=>{choose(id);if(options.canEdit&&innerWidth<761)shell.classList.add('o-show-seats');},onError:fail});scene.select(selected);scene.updateHighway(roadRows);paintParking();refreshDesk();void refreshParking();void refreshAvailability();const own=seats.find(s=>s.person_id===me);if(own)choose(own.id);}catch(e){fail('請使用支援 WebGL 2 的瀏覽器，或開啟硬體加速。');console.warn('Office 3D unavailable:',e.message);}
+ try{const {createScene}=await prepareScene();if(dead)return{dispose};scene=createScene(stage,{seats,people,showHighway:!!options.onLoadRoad,announcements:options.announcements||[],calendar:options.calendar||[],lampIsOn,onLampChange:rememberLamp,onFeature:openFeature,onDesk:openDesk,onPerson:id=>{const personId=seats.find(seat=>seat.id===id)?.person_id;if(personId)openFeature('person',personId);},onSeat:id=>{choose(id);if(options.canEdit&&innerWidth<761)shell.classList.add('o-show-seats');},onError:fail});scene.select(selected);scene.updateHighway(roadRows);paintParking();refreshDesk();void refreshParking();void refreshAvailability();const own=seats.find(s=>s.person_id===me);if(own)choose(own.id);}catch(e){fail('請使用支援 WebGL 2 的瀏覽器，或開啟硬體加速。');console.warn('Office 3D unavailable:',e.message);}
  return {dispose,close,refreshParking,hasUnsavedChanges:()=>!dead&&(dirty||saving),getLayout:()=>clone({version:layoutVersion,seats}),getSceneInfo:()=>scene?.info()};
 }
